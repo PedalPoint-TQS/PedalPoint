@@ -69,3 +69,26 @@ jobs:
             backend/target/failsafe-reports
             backend/target/site/jacoco
             backend/target/site/jacoco-it
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      # ESLint and Prettier
+      - name: Lint
+        run: npm run lint
+      # Vitest + React Testing Library (API mocked)
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build

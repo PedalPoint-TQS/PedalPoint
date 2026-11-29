@@ -1,0 +1,73 @@
+import { useState, type FormEvent } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router';
+import { ApiError, login } from '../api';
+import { useAuth } from '../auth';
+
+export const INVALID_CREDENTIALS = 'Invalid email or password';
+const LOGIN_FAILED = 'Could not log in. Please try again.';
+
+export function LoginPage() {
+  const { token, logIn } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const from = (location.state as { from?: string } | null)?.from ?? '/hubs';
+
+  if (token) {
+    return <Navigate to={from} replace />;
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      logIn(await login(email.trim(), password));
+      navigate(from, { replace: true });
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 401 ? INVALID_CREDENTIALS : LOGIN_FAILED);
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="login">
+      <h1>PedalPoint</h1>
+      <form id="login-form" onSubmit={handleSubmit} noValidate>
+        <h2>Log in</h2>
+        <label htmlFor="login-email">Email</label>
+        <input
+          id="login-email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <label htmlFor="login-password">Password</label>
+        <input
+          id="login-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {error && (
+          <p id="login-error" role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <button type="submit" id="login-submit" disabled={submitting}>
+          {submitting ? 'Logging in…' : 'Log in'}
+        </button>
+      </form>
+    </main>
+  );
+}
