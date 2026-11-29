@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -32,15 +31,15 @@ public class AvailableBikesSteps {
     private final BikeRepository bikeRepository;
     private final HubRepository hubRepository;
     private final BikeService bikeService;
-
-    private MvcResult result;
+    private final HttpSteps http;
 
     public AvailableBikesSteps(MockMvc mvc, BikeRepository bikeRepository, HubRepository hubRepository,
-            BikeService bikeService) {
+            BikeService bikeService, HttpSteps http) {
         this.mvc = mvc;
         this.bikeRepository = bikeRepository;
         this.hubRepository = hubRepository;
         this.bikeService = bikeService;
+        this.http = http;
     }
 
     @Before
@@ -66,18 +65,18 @@ public class AvailableBikesSteps {
 
     @When("a user lists the e-bikes at hub {string}")
     public void aUserListsTheEBikesAtHub(String hubName) throws Exception {
-        result = mvc.perform(get("/api/hubs/{id}/bikes", hub(hubName).getId())).andReturn();
+        http.remember(mvc.perform(get("/api/hubs/{id}/bikes", hub(hubName).getId())).andReturn());
     }
 
     @When("a user lists the e-bikes of type {string} at hub {string}")
     public void aUserListsTheEBikesOfTypeAtHub(String type, String hubName) throws Exception {
-        result = mvc.perform(get("/api/hubs/{id}/bikes", hub(hubName).getId()).param("type", type)).andReturn();
+        http.remember(mvc.perform(get("/api/hubs/{id}/bikes", hub(hubName).getId()).param("type", type)).andReturn());
     }
 
     @When("a user lists the e-bikes at a hub that does not exist")
     public void aUserListsTheEBikesAtAnUnknownHub() throws Exception {
         assertThat(hubRepository.existsById(UNKNOWN_HUB_ID)).isFalse();
-        result = mvc.perform(get("/api/hubs/{id}/bikes", UNKNOWN_HUB_ID)).andReturn();
+        http.remember(mvc.perform(get("/api/hubs/{id}/bikes", UNKNOWN_HUB_ID)).andReturn());
     }
 
     @Then("the e-bike {string} is listed")
@@ -101,14 +100,9 @@ public class AvailableBikesSteps {
         assertThat(listedCodes()).isEmpty();
     }
 
-    @Then("the response status is {int}")
-    public void theResponseStatusIs(int status) {
-        assertThat(result.getResponse().getStatus()).isEqualTo(status);
-    }
-
     private List<String> listedCodes() throws Exception {
-        assertThat(result.getResponse().getStatus()).isEqualTo(200);
-        return JsonPath.read(result.getResponse().getContentAsString(), "$[*].code");
+        assertThat(http.status()).isEqualTo(200);
+        return JsonPath.read(http.body(), "$[*].code");
     }
 
     private Hub hub(String name) {

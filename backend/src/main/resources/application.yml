@@ -34,3 +34,7 @@ pedalpoint:
   # Business rules (initial values from the specification; the university manager will be able to change them, epic 7)
   rules:
     min-battery-to-book: 20
+  # First admin account, created at startup if it does not exist. Empty by default: no admin is created.
+  admin:
+    email: ${PEDALPOINT_ADMIN_EMAIL:}
+    password: ${PEDALPOINT_ADMIN_PASSWORD:}
