@@ -2,6 +2,7 @@ package tqs.ua.pedalpoint.backend.user;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -63,7 +64,9 @@ public class UserService {
 
     /**
      * Creates the first ADMIN account at startup (see {@link AdminBootstrap}).
-     * Does nothing when no credentials are configured or when the account already exists.
+     * Does nothing when no credentials are configured or when the admin account already exists.
+     * Fails (and so stops the startup) when only one credential is set, when the password breaks the
+     * registration rule, or when the email belongs to an existing account that is not ADMIN.
      *
      * @return true if the account was created
      */
@@ -78,8 +81,19 @@ public class UserService {
             throw new IllegalStateException(
                     "Set both PEDALPOINT_ADMIN_EMAIL and PEDALPOINT_ADMIN_PASSWORD, or neither");
         }
+        if (password.length() < RegisterRequest.PASSWORD_MIN_LENGTH
+                || password.length() > RegisterRequest.PASSWORD_MAX_LENGTH) {
+            throw new IllegalStateException("PEDALPOINT_ADMIN_PASSWORD must have between "
+                    + RegisterRequest.PASSWORD_MIN_LENGTH + " and " + RegisterRequest.PASSWORD_MAX_LENGTH + " characters");
+        }
         String normalized = normalize(email);
-        if (userRepository.existsByEmail(normalized)) {
+        Optional<AppUser> existing = userRepository.findByEmail(normalized);
+        if (existing.isPresent()) {
+            if (existing.get().getRole() != Role.ADMIN) {
+                throw new IllegalStateException("PEDALPOINT_ADMIN_EMAIL " + normalized + " belongs to an existing "
+                        + existing.get().getRole() + " account; it was not changed. Use another email or change "
+                        + "that account's role first.");
+            }
             return false;
         }
         userRepository.save(new AppUser(normalized, passwordEncoder.encode(password), Role.ADMIN, UserProfile.STAFF));
