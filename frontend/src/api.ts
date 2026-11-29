@@ -58,6 +58,21 @@ export async function login(email: string, password: string): Promise<string> {
   return body.accessToken;
 }
 
+export type UserProfile = 'STUDENT' | 'STAFF';
+
+/** POST /api/auth/register: 201 on success, 400 invalid data, 409 email already registered. */
+export async function register(
+  email: string,
+  password: string,
+  profile: UserProfile,
+): Promise<void> {
+  await request<unknown>('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, profile }),
+  });
+}
+
 /** GET /api/hubs */
 export function getHubs(token: string | null): Promise<Hub[]> {
   return request<Hub[]>('/api/hubs', {}, token);

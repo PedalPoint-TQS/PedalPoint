@@ -4,11 +4,13 @@ import { RequireAuth } from './RequireAuth';
 import { HubBikesPage } from './pages/HubBikesPage';
 import { HubsPage } from './pages/HubsPage';
 import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
 
 export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/hubs" element={<HubsPage />} />

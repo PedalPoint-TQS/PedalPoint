@@ -41,6 +41,9 @@ button {
 .error {
   color: #b00020;
 }
+.success {
+  color: #1b6e2a;
+}
 .muted {
   color: #555;
 }
