@@ -65,4 +65,24 @@ describe('Login page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Hub Crasto' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['both fields are empty', '', ''],
+    ['the email is empty', '', 'Secret123!'],
+    ['the email is only spaces', '   ', 'Secret123!'],
+    ['the password is empty', 'ana@ua.pt', ''],
+  ])('does not call the API when %s', async (_case, email, password) => {
+    const fetchMock = mockApi(() => ({ status: 200, body: {} }));
+    renderApp('/login');
+    const user = userEvent.setup();
+
+    if (email) await user.type(screen.getByLabelText('Email'), email);
+    if (password) await user.type(screen.getByLabelText('Password'), password);
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Enter your email and password');
+    expect(alert).toHaveAttribute('id', 'login-error');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

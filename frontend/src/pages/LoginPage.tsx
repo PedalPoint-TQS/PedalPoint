@@ -4,6 +4,7 @@ import { ApiError, login } from '../api';
 import { useAuth } from '../auth';
 
 export const INVALID_CREDENTIALS = 'Invalid email or password';
+export const MISSING_CREDENTIALS = 'Enter your email and password';
 const LOGIN_FAILED = 'Could not log in. Please try again.';
 
 export function LoginPage() {
@@ -23,6 +24,10 @@ export function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (email.trim() === '' || password === '') {
+      setError(MISSING_CREDENTIALS);
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
