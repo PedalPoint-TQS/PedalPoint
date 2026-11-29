@@ -11,8 +11,7 @@ import {
 import type { LoginState } from './LoginPage';
 
 export const EMAIL_TAKEN = 'This email is already registered. Log in instead.';
-export const INVALID_DATA =
-  'The account could not be created: check that the email ends in @ua.pt and the password has 8 to 72 characters.';
+export const INVALID_DATA = `The account could not be created: check that the email ends in @ua.pt and the password has ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters.`;
 const REGISTER_FAILED = 'Could not create the account. Please try again.';
 
 function messageFor(e: unknown): string {
