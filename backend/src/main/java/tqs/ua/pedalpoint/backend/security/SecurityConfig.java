@@ -26,14 +26,20 @@ import org.springframework.security.web.SecurityFilterChain;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
+import tools.jackson.databind.ObjectMapper;
+import tqs.ua.pedalpoint.backend.user.Role;
+
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.info.Info;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 
 /**
- * Stateless JWT security. Public for now: GET /api/hubs, /api/auth/**, health and the API docs.
- * Everything else needs a bearer token; role restrictions come with the stories that need them.
+ * Stateless JWT security.
+ * Public: GET /api/hubs/**, /api/auth/**, health, the API docs and /error.
+ * By role (PDP-36): /api/admin/** ADMIN; /api/operator/** OPERATOR or ADMIN;
+ * /api/technician/** TECHNICIAN, OPERATOR or ADMIN; /api/client/** CLIENT_MANAGER or ADMIN.
+ * Everything else needs a valid token. 401 and 403 are returned as problem responses.
  */
 @Configuration
 @EnableConfigurationProperties(JwtProperties.class)
@@ -42,8 +48,9 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter)
-            throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
+            ObjectMapper objectMapper) throws Exception {
+        ProblemDetailSecurityHandler problemHandler = new ProblemDetailSecurityHandler(objectMapper);
         return http
                 .csrf(AbstractHttpConfigurer::disable) // stateless API with bearer tokens, no cookies
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -54,8 +61,16 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole(Role.ADMIN.name())
+                        .requestMatchers("/api/operator/**").hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
+                        .requestMatchers("/api/technician/**").hasAnyRole(Role.TECHNICIAN.name(), Role.OPERATOR.name(), Role.ADMIN.name())
+                        .requestMatchers("/api/client/**").hasAnyRole(Role.CLIENT_MANAGER.name(), Role.ADMIN.name())
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+                .exceptionHandling(e -> e.authenticationEntryPoint(problemHandler).accessDeniedHandler(problemHandler))
+                .oauth2ResourceServer(rs -> rs
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler))
                 .build();
     }
 
@@ -78,7 +93,7 @@ public class SecurityConfig {
         return decoder;
     }
 
-    /** Maps the "roles" claim to ROLE_* authorities, ready for hasRole(...) checks in later stories. */
+    /** Maps the "roles" claim to ROLE_* authorities, used by the hasRole(...) rules above. */
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
