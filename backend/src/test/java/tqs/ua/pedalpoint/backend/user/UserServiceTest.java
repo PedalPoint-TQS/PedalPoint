@@ -2,18 +2,22 @@ package tqs.ua.pedalpoint.backend.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -146,5 +150,115 @@ class UserServiceTest {
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("Invalid email or password");
         verifyNoInteractions(tokenService);
+    }
+
+    // --- admin: list users and change role (PDP-36) ---
+
+    @Test
+    void listUsers_mapsAccountsToDtosOrderedByEmail() {
+        when(userRepository.findAllByOrderByEmailAsc()).thenReturn(List.of(existingUser()));
+
+        List<UserDto> users = userService.listUsers();
+
+        assertThat(users).extracting(UserDto::email, UserDto::role).containsExactly(
+                tuple("ana@ua.pt", Role.USER));
+    }
+
+    @Test
+    void changeRole_existingUser_updatesTheRole() {
+        AppUser user = existingUser();
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+
+        UserDto result = userService.changeRole(7L, Role.OPERATOR);
+
+        assertThat(result.role()).isEqualTo(Role.OPERATOR);
+        assertThat(user.getRole()).isEqualTo(Role.OPERATOR);
+    }
+
+    @Test
+    void changeRole_unknownUser_throwsUserNotFound() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.changeRole(99L, Role.ADMIN))
+                .isInstanceOf(UserNotFoundException.class)
+                .hasMessageContaining("99");
+    }
+
+    // --- admin bootstrap (PDP-36) ---
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void createAdminIfMissing_withoutCredentials_createsNothing(String blank) {
+        assertThat(userService.createAdminIfMissing(blank, blank)).isFalse();
+        verifyNoMoreInteractions(userRepository);
+    }
+
+    @Test
+    void createAdminIfMissing_withOnlyOneCredential_failsFast() {
+        assertThatThrownBy(() -> userService.createAdminIfMissing("admin@ua.pt", ""))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> userService.createAdminIfMissing(null, "Admin123!"))
+                .isInstanceOf(IllegalStateException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void createAdminIfMissing_createsAdminWithHashedPasswordAndNormalizedEmail() {
+        saveReturnsArgument();
+
+        assertThat(userService.createAdminIfMissing(" Admin@UA.pt ", "Admin123!")).isTrue();
+
+        AppUser admin = savedUser();
+        assertThat(admin.getEmail()).isEqualTo("admin@ua.pt");
+        assertThat(admin.getRole()).isEqualTo(Role.ADMIN);
+        assertThat(admin.getProfile()).isEqualTo(UserProfile.STAFF);
+        assertThat(admin.getPasswordHash()).isNotEqualTo("Admin123!");
+        assertThat(passwordEncoder.matches("Admin123!", admin.getPasswordHash())).isTrue();
+    }
+
+    @Test
+    void createAdminIfMissing_existingAdminAccount_isLeftUnchanged() {
+        AppUser admin = new AppUser("admin@ua.pt", "old-hash", Role.ADMIN, UserProfile.STAFF);
+        when(userRepository.findByEmail("admin@ua.pt")).thenReturn(Optional.of(admin));
+
+        assertThat(userService.createAdminIfMissing("admin@ua.pt", "Admin123!")).isFalse();
+        assertThat(admin.getPasswordHash()).isEqualTo("old-hash");
+        verify(userRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 7, 73, 100})
+    void createAdminIfMissing_passwordOutsideRegistrationRule_failsFast(int length) {
+        String password = "#".repeat(length); // a character that never appears in the message
+
+        assertThatThrownBy(() -> userService.createAdminIfMissing("admin@ua.pt", password))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("PEDALPOINT_ADMIN_PASSWORD")
+                .hasMessageContaining("8 and 72")
+                .hasMessageNotContaining(password);
+        verify(userRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {8, 72})
+    void createAdminIfMissing_passwordAtTheLimits_isAccepted(int length) {
+        saveReturnsArgument();
+
+        assertThat(userService.createAdminIfMissing("admin@ua.pt", "a".repeat(length))).isTrue();
+    }
+
+    @Test
+    void createAdminIfMissing_emailOfANonAdminAccount_failsWithoutChangingIt() {
+        AppUser ana = new AppUser("ana@ua.pt", "ana-hash", Role.USER, UserProfile.STUDENT);
+        when(userRepository.findByEmail("ana@ua.pt")).thenReturn(Optional.of(ana));
+
+        assertThatThrownBy(() -> userService.createAdminIfMissing("Ana@UA.pt", "Admin123!"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ana@ua.pt")
+                .hasMessageContaining("USER");
+        assertThat(ana.getRole()).isEqualTo(Role.USER);
+        assertThat(ana.getPasswordHash()).isEqualTo("ana-hash");
+        verify(userRepository, never()).save(any());
     }
 }
