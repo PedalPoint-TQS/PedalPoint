@@ -1,4 +1,4 @@
-@epic-7 @US-28 @PDP-39 @wip
+@epic-7 @US-28 @PDP-39
 Feature: Set the rules of use
   As the university manager
   I want to set the rules of use of the service
@@ -46,6 +46,8 @@ Feature: Set the rules of use
       | minBatteryToUse       | -1%         |
       | maxActiveBookings     | 0           |
 
+  # @wip until bookings exist (US-05, PDP-41): the steps of this scenario are written with that story.
+  @wip
   Scenario: A changed rule only applies to new bookings
     Given the time is "2026-12-07 09:00"
     And the hub "Biblioteca" exists
