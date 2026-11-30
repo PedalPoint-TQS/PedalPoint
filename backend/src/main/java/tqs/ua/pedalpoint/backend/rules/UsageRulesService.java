@@ -34,6 +34,7 @@ public class UsageRulesService {
         return repository.findById(UsageRules.ID).map(UsageRules::values).orElse(defaults);
     }
 
+    @Transactional(readOnly = true)
     public int minBatteryToUse() {
         return current().minBatteryToUse();
     }
