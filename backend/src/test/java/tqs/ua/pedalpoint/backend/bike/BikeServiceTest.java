@@ -6,6 +6,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -21,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
 
 /** Unit test: no Spring context, no database. */
 @ExtendWith(MockitoExtension.class)
@@ -35,11 +37,15 @@ class BikeServiceTest {
     @Mock
     private HubRepository hubRepository;
 
+    @Mock
+    private UsageRulesService usageRules;
+
     private BikeService bikeService;
 
     @BeforeEach
     void setUp() {
-        bikeService = new BikeService(bikeRepository, hubRepository, MIN_BATTERY);
+        lenient().when(usageRules.minBatteryToUse()).thenReturn(MIN_BATTERY);
+        bikeService = new BikeService(bikeRepository, hubRepository, usageRules);
     }
 
     @Test

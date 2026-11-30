@@ -1,6 +1,7 @@
 package tqs.ua.pedalpoint.backend.telemetry;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -20,6 +21,7 @@ import tqs.ua.pedalpoint.backend.bike.BikeState;
 import tqs.ua.pedalpoint.backend.bike.BikeType;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
 
 @ExtendWith(MockitoExtension.class)
 class TelemetryServiceTest {
@@ -32,6 +34,9 @@ class TelemetryServiceTest {
     @Mock
     private HubRepository hubRepository;
 
+    @Mock
+    private UsageRulesService usageRules;
+
     private TelemetryService service;
     private final Hub residencias = new Hub("Residências", 20);
     private final Hub biblioteca = new Hub("Biblioteca", 15);
@@ -39,7 +44,8 @@ class TelemetryServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TelemetryService(bikeRepository, hubRepository, Clock.fixed(NOW, ZoneOffset.UTC), 20);
+        lenient().when(usageRules.minBatteryToUse()).thenReturn(20);
+        service = new TelemetryService(bikeRepository, hubRepository, Clock.fixed(NOW, ZoneOffset.UTC), usageRules);
         bike = new Bike("EB-001", BikeType.E_BIKE, BikeState.AVAILABLE, 80, residencias);
     }
 
