@@ -1,90 +1,106 @@
 # Contributing to PedalPoint
- 
-Short rules for working on this repository. Agent-specific instructions are in `AGENTS.md`. The full quality strategy and the definition of done are in the QA Manual (`docs/`).
- 
+
+Short rules for working on this repository. Agent-specific instructions are in `AGENTS.md`. The full quality strategy is in the QA Manual (`docs/`).
+
 ## 1. Workflow
- 
+
 We work directly from `main`. There is no `dev` branch.
- 
+
 1. Pick a story that meets the Definition of Ready (section 3) and move it to **In Progress**.
 2. Create a branch from an up-to-date `main`:
 ```bash
 git checkout main && git pull
 git checkout -b PDP-<number>-<short-description>
 ```
+
 3. Commit often on your branch. Before pushing, run the tests (see section 6).
 4. Open a pull request to `main` and fill in the template.
 5. Ask a teammate and Copilot to review it.
 6. After the merge, delete the branch and move the Jira item to **Done** once the Definition of Done (section 4) is met.
 `main` is protected: nobody pushes to it directly.
- 
+
 ## 2. Naming
- 
+
 | What | Format | Example |
 |---|---|---|
 | Branch | `PDP-<number>-<short-description>` | `PDP-19-login-ua-email` |
 | Commit | `PDP-<number>: <what changed>` | `PDP-19: reject non @ua.pt emails on registration` |
 | Pull request title | `PDP-<number>: <story title>` | `PDP-19: Register and log in with a @ua.pt email` |
- 
+
 The Jira key must appear in all three, so the work shows up in Jira. Dependabot pull requests are the only exception.
- 
+
 ## 3. Definition of Ready
- 
+
 A story can only be added to a sprint and moved to **In Progress** when:
- 
+
 - [ ] it is written as "As a … I want … so that …" and belongs to an epic;
 - [ ] it has acceptance criteria in Gherkin, with the happy path and at least one error case;
 - [ ] it has story points;
 - [ ] if it touches the API, the endpoints are identified (method, path, expected responses);
 - [ ] it does not depend on work that is not on `main` yet, or the dependency is written in the story.
 ## 4. Definition of Done
- 
+
 A story can only be moved to **Done** when:
- 
-- [ ] all its Gherkin scenarios are automated with Cucumber and pass;
+
+- [ ] its Gherkin scenarios are automated and pass: with Cucumber for backend behaviour; for Web UI stories, with component tests (Vitest) until Playwright is added in I4;
 - [ ] it has the tests of the right type (table below);
 - [ ] coverage on new code is at least **80%** and the SonarCloud quality gate passed;
-- [ ] CI is green: build, tests, lint and quality gate;
+- [ ] CI is green: build, tests, lint where it exists (frontend now, backend when the linting task is done) and quality gate;
 - [ ] if it touches the API, every new or changed endpoint is documented in OpenAPI (description, request, responses and errors) and shows in Swagger UI;
 - [ ] the pull request was approved by a teammate and the AI review findings are answered;
-- [ ] the pull request is merged into `main` and the deployment succeeded.
+- [ ] the pull request is merged into `main`, and, once continuous deployment is in place, the deployment succeeded.
 **Tests required by type of change**
- 
+
 | The story changes… | Required tests |
 |---|---|
 | Business rules | Unit tests (`*Test`), including error cases |
 | REST endpoints or the database | Integration tests (`*IT`, Testcontainers) and OpenAPI documentation |
 | Behaviour visible to the user (core story) | Acceptance tests: the Gherkin scenarios run by Cucumber |
-| Web UI | End-to-end test of the main flow with Playwright (from I4) |
+| Web UI | Component tests (Vitest + React Testing Library); end-to-end test of the main flow with Playwright from I4 |
 | Adapters (MQTT, payments) | Integration tests with the container or the provider's test mode |
- 
+
 ## 5. Merge policy
- 
+
 A pull request can only be merged when all required checks are green and:
- 
+
 - [ ] the branch and the title include the Jira key;
 - [ ] the story meets the Definition of Done above;
 - [ ] at least one other team member approved it (the author does not count);
 - [ ] the AI review findings are listed in the PR as accepted or rejected.
-The required checks on `main` are: build and tests (`./mvnw -B verify`), lint, and the SonarCloud quality gate, which fails below 80% coverage on new code.
- 
+Checks run today: backend build and tests (`./mvnw -B verify`), the SonarCloud quality gate (fails below 80% coverage on new code), and the frontend job (lint, tests, build). The task "Add linting to CI and make all checks required" adds backend linting and makes all of them required on `main`.
+
 Merge with **Squash and merge**, so each story becomes one commit on `main` with the PR title.
- 
+
 Dependabot pull requests follow the same rules. Do not merge updates that change the Java version (for example, Temurin 25 or 26): the project uses Java 21.
- 
+
 ## 6. Running the tests
- 
+
 From `backend/`:
- 
+
 ```bash
 ./mvnw -B test     # unit tests only
-./mvnw -B verify   # unit, integration and acceptance tests, lint and coverage (Docker must be running)
+./mvnw -B verify   # unit, integration and acceptance tests and coverage (Docker must be running)
 ```
- 
+
+From `frontend/`:
+
+```bash
+npm ci
+npm run lint       # ESLint and Prettier
+npm test           # Vitest
+npm run build
+```
+
+From `simulator/`:
+
+```bash
+./mvnw -B verify
+```
+
 ## 7. Code style
- 
+
 **Backend**
- 
+
 - Base package `tqs.ua.pedalpoint.backend`, with one sub-package per domain area (`hub`, `bike`, `booking`, ...).
 - Constructor injection only. No `@Autowired` on fields.
 - Controllers only handle HTTP and return DTOs (Java records), never entities. Business rules live in services.
@@ -93,18 +109,24 @@ From `backend/`:
 - Document every endpoint for the OpenAPI documentation.
 - No secrets in the code. Use environment variables (see `docker-compose.yml`).
 **Tests**
- 
+
 - Unit tests: `*Test.java`, no Spring context, collaborators mocked.
 - Integration tests: `*IT.java`, real PostgreSQL through Testcontainers, pinned image versions.
 - Test names say what is expected, for example `rejectsBookingWhenBatteryBelowMinimum`.
 - Gherkin scenarios of core stories live in `src/test/resources/features/`, one file per story.
-**Frontend and simulator**
- 
-- Style rules will be added here when these parts start.
+**Frontend**
+
+- React + TypeScript. Formatting by Prettier and rules by ESLint: `npm run lint` must pass (`npm run format` fixes formatting).
+- Calls to the backend only through `src/api.ts`, with relative `/api` paths.
+- Every form field has a label; buttons have text; errors use `role="alert"`.
+- Elements used by tests get a stable `id` or `data-testid`.
+**Simulator**
+
+- Same Java rules as the backend (package `tqs.ua.pedalpoint.simulator`, constructor injection, pinned image versions in tests).
 ## 8. Review checklist
- 
+
 When reviewing a pull request, check that:
- 
+
 - [ ] the change does what the story asks, and nothing unrelated;
 - [ ] the business rules match the specification;
 - [ ] there are tests for the new behaviour, including error cases;
@@ -113,10 +135,9 @@ When reviewing a pull request, check that:
 - [ ] new endpoints are documented;
 - [ ] AI-generated code was read and understood by the author.
 Leave at least one comment on every pull request you review.
- 
+
 ## 9. References
- 
+
 - Agent instructions: `AGENTS.md`
 - QA Manual and Product Specification: `docs/`
 - Jira backlog: https://pedalpoint.atlassian.net/jira/software/projects/PDP/boards/1/backlog
- 
