@@ -57,5 +57,14 @@ services:
       TICK_SECONDS: ${SIMULATOR_TICK_SECONDS:-60}
       CHARGE_PERCENT_PER_TICK: 1
 
+  # web UI: Nginx serves the app and proxies /api to the backend (see frontend/nginx.conf)
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+
 volumes:
   db-data:
