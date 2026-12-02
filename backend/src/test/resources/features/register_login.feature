@@ -1,4 +1,4 @@
-@epic-1 @US-01 @wip
+@epic-1 @US-01
 Feature: Register and log in with a @ua.pt email
   Scenario: Register with a UA email
     Given no account exists for "ana@ua.pt"
@@ -6,11 +6,11 @@ Feature: Register and log in with a @ua.pt email
     Then the account is created with role "USER" and profile "STUDENT"
   Scenario: Reject an email outside the UA domain
     When I register with email "ana@gmail.com", password "Secret123!" and profile "STUDENT"
-    Then the registration is rejected with the message "Only @ua.pt emails can register"
+    Then the registration is rejected with status 400 and the message "Only @ua.pt emails can register"
   Scenario: Reject a duplicate email
     Given an account exists for "ana@ua.pt"
     When I register with email "ana@ua.pt", password "Other123!" and profile "STUDENT"
-    Then the registration is rejected with the message "Email already registered"
+    Then the registration is rejected with status 409 and the message "Email already registered"
   Scenario: Log in with valid credentials
     Given an account exists for "ana@ua.pt" with password "Secret123!"
     When I log in with "ana@ua.pt" and "Secret123!"
