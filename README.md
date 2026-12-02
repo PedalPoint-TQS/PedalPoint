@@ -1,6 +1,8 @@
 # PedalPoint
 
-![CI](https://github.com/irisslucas/PedalPoint/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/irisslucas/PedalPoint/actions/workflows/ci.yml/badge.svg)](https://github.com/irisslucas/PedalPoint/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=irisslucas_PedalPoint&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=irisslucas_PedalPoint)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=irisslucas_PedalPoint&metric=coverage)](https://sonarcloud.io/summary/new_code?id=irisslucas_PedalPoint)
 
 ## 1. Project abstract
 
@@ -23,7 +25,7 @@ All members are also developers.
 
 - Jira backlog:(https://pedalpoint.atlassian.net/jira/software/projects/PDP/boards/1/backlog)
 - API documentation: _(to add)_
-- Static analysis dashboard (SonarQube): _(to add)_
+- Static analysis dashboard (SonarCloud): https://sonarcloud.io/summary/new_code?id=irisslucas_PedalPoint
 - Observability dashboard: _(to add)_
 - Deployed application: _(to add)_
 
@@ -31,8 +33,9 @@ All members are also developers.
 
 ```
 backend/     Spring Boot service (Java 21)
-frontend/    Web UI
-simulator/   Fleet telemetry simulator
+frontend/    Web UI (React + TypeScript), served by Nginx
+simulator/   Fleet telemetry simulator (publishes MQTT telemetry, charges docked e-bikes)
+infra/       Configuration of the containers (Mosquitto)
 docs/        Reports (PDF) and presentation
 .github/     CI workflows and pull request template
 AGENTS.md    Instructions for AI agents (build commands, style, definition of done)
@@ -40,11 +43,48 @@ AGENTS.md    Instructions for AI agents (build commands, style, definition of do
 
 ## Running locally
 
+Docker must be running.
+
 ```
-docker compose up --build     # backend on :8080, PostgreSQL on :5432
-cd backend && ./mvnw verify   # unit + integration tests + Cucumber scenarios (needs Docker)
+docker compose up --build     # the whole stack
+docker compose down -v        # stop it and delete the database volume
 ```
 
-Try it: `curl "localhost:8080/api/hubs"` and `curl "localhost:8080/api/hubs/1/bikes?type=E_BIKE"`.
+| Service | What it is | Address |
+| --- | --- | --- |
+| `frontend` | Web UI; Nginx also proxies `/api` to the backend | http://localhost (port `FRONTEND_PORT`, default 80) |
+| `backend` | Spring Boot API | http://localhost:8080 |
+| `db` | PostgreSQL 16 | `localhost:5432` (`DB_PORT`) |
+| `mosquitto` | MQTT broker | `localhost:1883` (`MQTT_PORT`) |
+| `simulator` | Publishes the telemetry of the demo e-bikes and charges the docked ones | no port |
+
+Settings, all optional (environment variables or a `.env` file next to `docker-compose.yml`):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | `pp`, `pp` | database credentials (development values) |
+| `DB_PORT`, `MQTT_PORT`, `FRONTEND_PORT` | `5432`, `1883`, `80` | host ports; change them if one is already in use |
+| `SIMULATOR_TICK_SECONDS` | `60` | real seconds per simulated minute; use `5` to see e-bikes charge quickly |
+
+The `backend` waits for the database and the broker to be healthy, and the simulator for the broker.
+
+Try it:
+
+```
+curl "localhost:8080/api/hubs"
+curl "localhost:8080/api/hubs/1/bikes?type=E_BIKE"
+```
+
+Then open the Web UI, register with a @ua.pt email and look at a hub. The e-bike `PP-E003` starts at 12% in the `CHARGING` state; it reaches the minimum 20% after 8 simulated minutes and then appears as available (about 16 seconds with `SIMULATOR_TICK_SECONDS=2`).
+
+## Tests and checks
+
+CI (`.github/workflows/ci.yml`) runs three jobs on every push and pull request: `backend`, `simulator` and `frontend`. The backend job also sends the analysis to SonarCloud and fails if the quality gate fails. Locally, each part has its own command:
+
+```
+cd backend   && ./mvnw verify    # unit + integration tests + Cucumber scenarios (needs Docker)
+cd simulator && ./mvnw verify    # unit tests + integration test against Mosquitto (needs Docker)
+cd frontend  && npm ci && npm run lint && npm test && npm run build
+```
 
 The Gherkin scenarios live in `backend/src/test/resources/features`; after `./mvnw verify` the Cucumber report is in `backend/target/cucumber-reports/` (HTML, plus JSON for Xray).
