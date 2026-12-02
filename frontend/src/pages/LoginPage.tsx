@@ -1,11 +1,18 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError, login } from '../api';
 import { useAuth } from '../auth';
 
 export const INVALID_CREDENTIALS = 'Invalid email or password';
 export const MISSING_CREDENTIALS = 'Enter your email and password';
 const LOGIN_FAILED = 'Could not log in. Please try again.';
+export const ACCOUNT_CREATED = 'Account created. You can log in now.';
+
+/** What other pages pass to /login in the navigation state. */
+export interface LoginState {
+  from?: string;
+  registered?: boolean;
+}
 
 export function LoginPage() {
   const { token, logIn } = useAuth();
@@ -16,7 +23,8 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/hubs';
+  const state = location.state as LoginState | null;
+  const from = state?.from ?? '/hubs';
 
   if (token) {
     return <Navigate to={from} replace />;
@@ -44,6 +52,11 @@ export function LoginPage() {
       <h1>PedalPoint</h1>
       <form id="login-form" onSubmit={handleSubmit} noValidate>
         <h2>Log in</h2>
+        {state?.registered && !error && (
+          <p id="register-success" role="status" className="success">
+            {ACCOUNT_CREATED}
+          </p>
+        )}
         <label htmlFor="login-email">Email</label>
         <input
           id="login-email"
@@ -73,6 +86,11 @@ export function LoginPage() {
           {submitting ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+      <p>
+        <Link to="/register" id="register-link">
+          Create an account
+        </Link>
+      </p>
     </main>
   );
 }
