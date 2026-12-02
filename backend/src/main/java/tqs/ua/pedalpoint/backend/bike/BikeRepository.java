@@ -9,6 +9,8 @@ public interface BikeRepository extends JpaRepository<Bike, Long> {
 
     Optional<Bike> findByCode(String code);
 
+    boolean existsByCode(String code);
+
     List<Bike> findByHubIdAndStateAndBatteryLevelGreaterThanEqualOrderByBatteryLevelDescCodeAsc(
             Long hubId, BikeState state, int minBatteryLevel);
 
