@@ -53,7 +53,8 @@ public class TelemetryService implements TelemetryHandler {
                 return;
             }
         }
-        bike.get().recordTelemetry(message.battery(), hub, clock.instant(), usageRules.minBatteryToUse());
+        bike.get().recordTelemetry(message.battery(), hub, message.lock(), clock.instant(),
+                usageRules.minBatteryToUse());
         if (message.faultCode() != null) {
             log.warn("E-bike {} reports fault {}", message.bikeCode(), message.faultCode());
         }
