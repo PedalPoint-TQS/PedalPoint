@@ -1,4 +1,4 @@
-@epic-2 @US-07 @PDP-38 @wip
+@epic-2 @US-07 @PDP-38
 Feature: End a trip at a hub
   As a student
   I want to end my trip by locking the e-bike at a hub with free docks

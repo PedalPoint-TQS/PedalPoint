@@ -20,6 +20,9 @@ import tqs.ua.pedalpoint.backend.hub.Hub;
 @Table(name = "bike")
 public class Bike {
 
+    /** Lock state reported by an e-bike locked at a dock. */
+    public static final String LOCKED = "LOCKED";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -45,6 +48,15 @@ public class Bike {
 
     @Column(name = "last_telemetry_at")
     private Instant lastTelemetryAt;
+
+    /** Hub reported by the last telemetry reading, kept also during a trip; null when not at a hub. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_hub_id")
+    private Hub reportedHub;
+
+    /** Lock state reported by the last telemetry reading, for example LOCKED; null when unknown. */
+    @Column(name = "lock_state", length = 20)
+    private String lockState;
 
     protected Bike() {
         // for JPA
@@ -86,16 +98,32 @@ public class Bike {
         return lastTelemetryAt;
     }
 
+    public Hub getReportedHub() {
+        return reportedHub;
+    }
+
+    public String getLockState() {
+        return lockState;
+    }
+
+    /** True when the last telemetry reading says the e-bike is locked at a hub (R9). */
+    public boolean isLockedAtHub() {
+        return LOCKED.equals(lockState) && reportedHub != null;
+    }
+
     /**
-     * Applies a telemetry reading: battery, time of the reading and, when the e-bike is docked, the hub.
+     * Applies a telemetry reading: battery, time of the reading, reported hub and lock state and, when the e-bike
+     * is docked, the hub where it is parked.
      * An e-bike in use has no hub, so a hub in the reading is ignored for it (a trip ends through the trip rules).
      * Then the charging rule: docked and available below {@code minBattery} it goes to CHARGING, and it goes back
      * to AVAILABLE when it reaches {@code minBattery}. An e-bike in use, booked, in maintenance or retired never
      * changes state because of its battery.
      */
-    public void recordTelemetry(int battery, Hub reportedHub, Instant at, int minBattery) {
+    public void recordTelemetry(int battery, Hub reportedHub, String lock, Instant at, int minBattery) {
         this.batteryLevel = battery;
         this.lastTelemetryAt = at;
+        this.reportedHub = reportedHub;
+        this.lockState = lock;
         if (state != BikeState.IN_USE && reportedHub != null) {
             this.hub = reportedHub;
         }
@@ -104,5 +132,25 @@ public class Bike {
         } else if (state == BikeState.CHARGING && battery >= minBattery) {
             this.state = BikeState.AVAILABLE;
         }
+    }
+
+    /**
+     * Unlocks the e-bike for a trip (US-06): it becomes IN_USE and leaves its hub. The last reported position is
+     * cleared, so the trip can only end after a new reading that says the e-bike is locked at a hub.
+     */
+    public void startTrip() {
+        this.state = BikeState.IN_USE;
+        this.hub = null;
+        this.reportedHub = null;
+        this.lockState = null;
+    }
+
+    /**
+     * Parks the e-bike at the end of a trip (US-07): AVAILABLE at the hub, or CHARGING when its battery is below
+     * {@code minBattery} (R23).
+     */
+    public void endTripAt(Hub endHub, int minBattery) {
+        this.hub = endHub;
+        this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
     }
 }

@@ -1,0 +1,313 @@
+package tqs.ua.pedalpoint.backend.trip;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import tqs.ua.pedalpoint.backend.bike.Bike;
+import tqs.ua.pedalpoint.backend.bike.BikeRepository;
+import tqs.ua.pedalpoint.backend.bike.BikeState;
+import tqs.ua.pedalpoint.backend.bike.BikeType;
+import tqs.ua.pedalpoint.backend.hub.Hub;
+import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.rules.UsageRuleValues;
+import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
+
+@ExtendWith(MockitoExtension.class)
+class TripServiceTest {
+
+    private static final String TIAGO = "tiago@ua.pt";
+    private static final String BEATRIZ = "beatriz@ua.pt";
+    private static final Instant NOW = Instant.parse("2026-12-07T09:00:00Z");
+    private static final int MIN_BATTERY = 20;
+
+    @Mock
+    private TripRepository tripRepository;
+    @Mock
+    private BikeRepository bikeRepository;
+    @Mock
+    private HubRepository hubRepository;
+    @Mock
+    private UsageRulesService usageRules;
+
+    private TripService service;
+
+    private final Hub residencias = hub(1L, "Residências", 10, 40.6280, -8.6550);
+    private final Hub biblioteca = hub(2L, "Biblioteca", 8, 40.6320, -8.6595);
+    private final Hub fisica = hub(3L, "Física", 2, 40.6330, -8.6600);
+
+    @BeforeEach
+    void setUp() {
+        service = new TripService(tripRepository, bikeRepository, hubRepository, usageRules,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        lenient().when(usageRules.current()).thenReturn(new UsageRuleValues(120, 7, 10, MIN_BATTERY, 1));
+        lenient().when(usageRules.minBatteryToUse()).thenReturn(MIN_BATTERY);
+        lenient().when(tripRepository.save(any(Trip.class))).thenAnswer(call -> call.getArgument(0));
+    }
+
+    // --- US-06: unlock ---
+
+    @Test
+    void unlockingAnAvailableBikeStartsATripAtItsHub() {
+        Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+
+        TripDto trip = service.start(TIAGO, "EB-001");
+
+        assertThat(trip.startHub()).isEqualTo("Residências");
+        assertThat(trip.startedAt()).isEqualTo(NOW);
+        assertThat(trip.status()).isEqualTo(TripStatus.ACTIVE);
+        assertThat(bike.getState()).isEqualTo(BikeState.IN_USE);
+        assertThat(bike.getHub()).isNull();
+    }
+
+    @Test
+    void anAvailableBikeExactlyAtTheMinimumBatteryCanBeUnlocked() {
+        parked("EB-001", BikeState.AVAILABLE, MIN_BATTERY, residencias);
+
+        assertThat(service.start(TIAGO, "EB-001").status()).isEqualTo(TripStatus.ACTIVE);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "CHARGING, 15, This e-bike is charging",
+            "AVAILABLE, 19, This e-bike is charging",
+            "RESERVED, 80, This e-bike is reserved",
+            "MAINTENANCE, 90, This e-bike is not available",
+            "RETIRED, 90, This e-bike is not available",
+    })
+    void onlyAnAvailableBikeCanBeUnlocked(BikeState state, int battery, String message) {
+        Bike bike = parked("EB-001", state, battery, residencias);
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-001"))
+                .isInstanceOf(TripRejectedException.class).hasMessage(message);
+        assertThat(bike.getState()).isEqualTo(state);
+        verify(tripRepository, never()).save(any());
+    }
+
+    @Test
+    void aBikeInUseCannotBeUnlocked() {
+        Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+        bike.startTrip();
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-001")).hasMessage("This e-bike is not available");
+    }
+
+    @Test
+    void aUserWithAnActiveTripCannotUnlockAnotherBike() {
+        Bike bike = parked("EB-002", BikeState.AVAILABLE, 80, residencias);
+        when(tripRepository.countByUserEmailAndStatus(TIAGO, TripStatus.ACTIVE)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-002"))
+                .isInstanceOf(TripRejectedException.class)
+                .hasMessage("You already have an active booking or trip");
+        assertThat(bike.getState()).isEqualTo(BikeState.AVAILABLE);
+    }
+
+    @Test
+    void theLimitOfActiveTripsComesFromTheUsageRules() {
+        parked("EB-002", BikeState.AVAILABLE, 80, residencias);
+        when(usageRules.current()).thenReturn(new UsageRuleValues(120, 7, 10, MIN_BATTERY, 2));
+        when(tripRepository.countByUserEmailAndStatus(TIAGO, TripStatus.ACTIVE)).thenReturn(1L);
+
+        assertThat(service.start(TIAGO, "EB-002").status()).isEqualTo(TripStatus.ACTIVE);
+    }
+
+    @Test
+    void anUnknownBikeIsNotFound() {
+        when(bikeRepository.findByCode("EB-999")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-999")).isInstanceOf(BikeNotFoundException.class);
+    }
+
+    // --- US-07: end ---
+
+    @Test
+    void theTripEndsAtTheHubWhereTheBikeIsLocked() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, biblioteca);
+
+        TripDto ended = service.end(TIAGO, 10L);
+
+        assertThat(ended.endHub()).isEqualTo("Biblioteca");
+        assertThat(ended.endedAt()).isEqualTo(NOW);
+        assertThat(ended.status()).isEqualTo(TripStatus.ENDED);
+        assertThat(trip.getBike().getState()).isEqualTo(BikeState.AVAILABLE);
+        assertThat(trip.getBike().getHub()).isSameAs(biblioteca);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "20, AVAILABLE", "19, CHARGING" })
+    void belowTheMinimumBatteryTheBikeIsChargingAtTheEnd(int battery, BikeState state) {
+        Trip trip = activeTrip(10L, TIAGO, battery);
+        lockedAt(trip, biblioteca);
+
+        service.end(TIAGO, 10L);
+
+        assertThat(trip.getBike().getState()).isEqualTo(state);
+    }
+
+    @Test
+    void theTripDoesNotEndWhenTheBikeIsNotLocked() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        trip.getBike().recordTelemetry(60, biblioteca, "UNLOCKED", NOW, MIN_BATTERY);
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L))
+                .isInstanceOf(TripRejectedException.class)
+                .hasMessage("Lock the e-bike at a hub to end the trip");
+        assertThat(trip.isActive()).isTrue();
+        assertThat(trip.getBike().getState()).isEqualTo(BikeState.IN_USE);
+    }
+
+    @Test
+    void theTripDoesNotEndOutsideAHub() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        trip.getBike().recordTelemetry(60, null, "LOCKED", NOW, MIN_BATTERY);
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L)).hasMessage("Lock the e-bike at a hub to end the trip");
+        assertThat(trip.isActive()).isTrue();
+    }
+
+    @Test
+    void theTripDoesNotEndWithoutTelemetryAfterTheUnlock() {
+        activeTrip(10L, TIAGO, 60);
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L)).hasMessage("Lock the e-bike at a hub to end the trip");
+    }
+
+    @Test
+    void aFullHubSuggestsTheNearestHubWithFreeDocks() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, fisica);
+        docksInUse(fisica, 2);
+        when(hubRepository.findAll()).thenReturn(List.of(residencias, biblioteca, fisica));
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L))
+                .isInstanceOfSatisfying(HubFullException.class, e -> {
+                    assertThat(e).hasMessage("This hub is full");
+                    assertThat(e.getSuggestedHub()).isEqualTo("Biblioteca");
+                });
+        assertThat(trip.isActive()).isTrue();
+        assertThat(trip.getBike().getState()).isEqualTo(BikeState.IN_USE);
+    }
+
+    @Test
+    void aNearerHubThatIsAlsoFullIsNotSuggested() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, fisica);
+        docksInUse(fisica, 2);
+        docksInUse(biblioteca, 8);
+        when(hubRepository.findAll()).thenReturn(List.of(residencias, biblioteca, fisica));
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L))
+                .isInstanceOfSatisfying(HubFullException.class,
+                        e -> assertThat(e.getSuggestedHub()).isEqualTo("Residências"));
+    }
+
+    @Test
+    void hubsWithoutALocationAreNeverSuggested() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, fisica);
+        docksInUse(fisica, 2);
+        when(hubRepository.findAll()).thenReturn(List.of(fisica, hub(4L, "Sem local", 10, null, null)));
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L))
+                .isInstanceOfSatisfying(HubFullException.class, e -> assertThat(e.getSuggestedHub()).isNull());
+    }
+
+    @Test
+    void aHubWithOneFreeDockAcceptsTheBike() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, fisica);
+        docksInUse(fisica, 1);
+
+        assertThat(service.end(TIAGO, 10L).endHub()).isEqualTo("Física");
+    }
+
+    @Test
+    void retiredBikesDoNotTakeADock() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, fisica);
+
+        service.end(TIAGO, 10L);
+
+        // the count that decides whether the hub is full leaves RETIRED e-bikes out
+        verify(bikeRepository).countByHubIdAndStateNot(fisica.getId(), BikeState.RETIRED);
+    }
+
+    @Test
+    void aUserCannotEndTheTripOfAnotherUser() {
+        Trip trip = activeTrip(10L, BEATRIZ, 60);
+        lockedAt(trip, biblioteca);
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L)).isInstanceOf(NotYourTripException.class);
+        assertThat(trip.isActive()).isTrue();
+    }
+
+    @Test
+    void anEndedTripCannotEndAgain() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, biblioteca);
+        service.end(TIAGO, 10L);
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L))
+                .isInstanceOf(TripRejectedException.class).hasMessage("This trip has already ended");
+    }
+
+    @Test
+    void anUnknownTripIsNotFound() {
+        when(tripRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.end(TIAGO, 99L)).isInstanceOf(TripNotFoundException.class);
+    }
+
+    // --- helpers ---
+
+    private Bike parked(String code, BikeState state, int battery, Hub hub) {
+        Bike bike = new Bike(code, BikeType.E_BIKE, state, battery, hub);
+        lenient().when(bikeRepository.findByCode(code)).thenReturn(Optional.of(bike));
+        return bike;
+    }
+
+    private Trip activeTrip(Long id, String email, int battery) {
+        Bike bike = new Bike("EB-001", BikeType.E_BIKE, BikeState.AVAILABLE, battery, residencias);
+        bike.startTrip();
+        Trip trip = new Trip(email, bike, residencias, NOW.minusSeconds(600));
+        ReflectionTestUtils.setField(trip, "id", id);
+        lenient().when(tripRepository.findById(id)).thenReturn(Optional.of(trip));
+        return trip;
+    }
+
+    /** Parked e-bikes that are not RETIRED; hubs not set up here have none. */
+    private void docksInUse(Hub hub, long count) {
+        lenient().when(bikeRepository.countByHubIdAndStateNot(hub.getId(), BikeState.RETIRED)).thenReturn(count);
+    }
+
+    private static void lockedAt(Trip trip, Hub hub) {
+        trip.getBike().recordTelemetry(trip.getBike().getBatteryLevel(), hub, "LOCKED", NOW, MIN_BATTERY);
+    }
+
+    private static Hub hub(Long id, String name, int capacity, Double latitude, Double longitude) {
+        Hub hub = new Hub(name, capacity, latitude, longitude);
+        ReflectionTestUtils.setField(hub, "id", id);
+        return hub;
+    }
+}

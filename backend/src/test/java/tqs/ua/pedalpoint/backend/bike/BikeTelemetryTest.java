@@ -29,7 +29,7 @@ class BikeTelemetryTest {
     void anAvailableBikeBelowTheMinimumBatteryIsChargingAndAtTheMinimumItIsNot(int battery, BikeState expected) {
         Bike bike = bike(BikeState.AVAILABLE, 90, residencias);
 
-        bike.recordTelemetry(battery, null, NOW, MIN);
+        bike.recordTelemetry(battery, null, null, NOW, MIN);
 
         assertThat(bike.getState()).isEqualTo(expected);
         assertThat(bike.getBatteryLevel()).isEqualTo(battery);
@@ -40,7 +40,7 @@ class BikeTelemetryTest {
     void aChargingBikeReturnsToAvailableAtTheMinimumBattery(int battery, BikeState expected) {
         Bike bike = bike(BikeState.CHARGING, 10, residencias);
 
-        bike.recordTelemetry(battery, null, NOW, MIN);
+        bike.recordTelemetry(battery, null, null, NOW, MIN);
 
         assertThat(bike.getState()).isEqualTo(expected);
     }
@@ -50,7 +50,7 @@ class BikeTelemetryTest {
     void telemetryDoesNotChangeTheStateOfOtherStatesEvenWithAFlatBattery(BikeState state) {
         Bike bike = bike(state, 50, residencias);
 
-        bike.recordTelemetry(5, null, NOW, MIN);
+        bike.recordTelemetry(5, null, null, NOW, MIN);
 
         assertThat(bike.getState()).isEqualTo(state);
         assertThat(bike.getBatteryLevel()).isEqualTo(5);
@@ -60,7 +60,7 @@ class BikeTelemetryTest {
     void aTripIsNeverInterruptedForLowBatteryAndTheBikeHasNoHub() {
         Bike bike = bike(BikeState.IN_USE, 50, null);
 
-        bike.recordTelemetry(3, biblioteca, NOW, MIN);
+        bike.recordTelemetry(3, biblioteca, null, NOW, MIN);
 
         assertThat(bike.getState()).isEqualTo(BikeState.IN_USE);
         assertThat(bike.getHub()).isNull();
@@ -71,7 +71,7 @@ class BikeTelemetryTest {
     void aReportedHubReplacesTheCurrentOneForADockedBike() {
         Bike bike = bike(BikeState.AVAILABLE, 80, residencias);
 
-        bike.recordTelemetry(55, biblioteca, NOW, MIN);
+        bike.recordTelemetry(55, biblioteca, null, NOW, MIN);
 
         assertThat(bike.getHub()).isSameAs(biblioteca);
     }
@@ -80,7 +80,7 @@ class BikeTelemetryTest {
     void withoutAReportedHubTheBikeStaysWhereItIs() {
         Bike bike = bike(BikeState.AVAILABLE, 80, residencias);
 
-        bike.recordTelemetry(55, null, NOW, MIN);
+        bike.recordTelemetry(55, null, null, NOW, MIN);
 
         assertThat(bike.getHub()).isSameAs(residencias);
     }
@@ -89,7 +89,7 @@ class BikeTelemetryTest {
     void theTimeOfTheReadingIsRecorded() {
         Bike bike = bike(BikeState.AVAILABLE, 80, residencias);
 
-        bike.recordTelemetry(79, null, NOW, MIN);
+        bike.recordTelemetry(79, null, null, NOW, MIN);
 
         assertThat(bike.getLastTelemetryAt()).isEqualTo(NOW);
     }
