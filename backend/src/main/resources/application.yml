@@ -31,9 +31,13 @@ pedalpoint:
     secret: ${PEDALPOINT_JWT_SECRET:dev-only-insecure-jwt-secret-change-me-0123456789}
     issuer: pedalpoint
     expiration: ${PEDALPOINT_JWT_EXPIRATION:1h}
-  # Business rules (initial values from the specification; the university manager will be able to change them, epic 7)
+  # Rules of use: initial values from the specification, used until the university manager saves new ones (US-28)
   rules:
-    min-battery-to-book: 20
+    max-trip-duration-minutes: 120
+    max-booking-advance-days: 7
+    booking-grace-minutes: 10
+    min-battery-to-use: 20
+    max-active-bookings: 1
   # First admin account, created at startup if it does not exist. Empty by default: no admin is created.
   admin:
     email: ${PEDALPOINT_ADMIN_EMAIL:}

@@ -2,24 +2,23 @@ package tqs.ua.pedalpoint.backend.bike;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
 
 @Service
 public class BikeService {
 
     private final BikeRepository bikeRepository;
     private final HubRepository hubRepository;
-    private final int minBatteryToBook;
+    private final UsageRulesService usageRules;
 
-    public BikeService(BikeRepository bikeRepository, HubRepository hubRepository,
-            @Value("${pedalpoint.rules.min-battery-to-book:20}") int minBatteryToBook) {
+    public BikeService(BikeRepository bikeRepository, HubRepository hubRepository, UsageRulesService usageRules) {
         this.bikeRepository = bikeRepository;
         this.hubRepository = hubRepository;
-        this.minBatteryToBook = minBatteryToBook;
+        this.usageRules = usageRules;
     }
 
     /**
@@ -31,6 +30,7 @@ public class BikeService {
         if (!hubRepository.existsById(hubId)) {
             throw new HubNotFoundException(hubId);
         }
+        int minBatteryToBook = usageRules.minBatteryToUse();
         List<Bike> bikes = type == null
                 ? bikeRepository.findByHubIdAndStateAndBatteryLevelGreaterThanEqualOrderByBatteryLevelDescCodeAsc(
                         hubId, BikeState.AVAILABLE, minBatteryToBook)
@@ -39,7 +39,8 @@ public class BikeService {
         return bikes.stream().map(BikeDto::from).toList();
     }
 
+    /** The minimum battery in force (US-28): the e-bikes below it are not listed. */
     public int getMinBatteryToBook() {
-        return minBatteryToBook;
+        return usageRules.minBatteryToUse();
     }
 }
