@@ -63,7 +63,7 @@ public class TelemetrySteps {
     }
 
     // order after AvailableBikesSteps.cleanFleet (default order 10000), which deletes every e-bike
-    @Before(value = "@US-20 or @US-21", order = 20_000)
+    @Before(value = "@US-20 or @US-21 or @US-07", order = 20_000)
     public void startScenario() throws Exception {
         published = false;
         attach(MqttTelemetryAdapter.class, adapterLog);
@@ -75,7 +75,7 @@ public class TelemetrySteps {
         publisher.connect();
     }
 
-    @After(value = "@US-20 or @US-21", order = 20_000)
+    @After(value = "@US-20 or @US-21 or @US-07", order = 20_000)
     public void endScenario() throws Exception {
         publisher.disconnect();
         publisher.close();
