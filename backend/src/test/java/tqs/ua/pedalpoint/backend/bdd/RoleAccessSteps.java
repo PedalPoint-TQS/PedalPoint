@@ -109,7 +109,8 @@ public class RoleAccessSteps {
         return "Bearer " + JsonPath.read(response, "$.accessToken");
     }
 
-    private String bearer() {
+    /** Authorization header of the user logged in in this scenario; other step classes use it for their calls. */
+    String bearer() {
         assertThat(bearer).as("no user is logged in in this scenario").isNotNull();
         return bearer;
     }
