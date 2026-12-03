@@ -2,11 +2,15 @@ package tqs.ua.pedalpoint.backend.trip;
 
 import java.time.Clock;
 import java.util.Comparator;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import tqs.ua.pedalpoint.backend.bike.Bike;
+import tqs.ua.pedalpoint.backend.booking.Booking;
+import tqs.ua.pedalpoint.backend.booking.BookingRepository;
+import tqs.ua.pedalpoint.backend.booking.BookingStatus;
 import tqs.ua.pedalpoint.backend.bike.BikeRepository;
 import tqs.ua.pedalpoint.backend.bike.BikeState;
 import tqs.ua.pedalpoint.backend.hub.Hub;
@@ -27,14 +31,16 @@ public class TripService {
     static final String ALREADY_ENDED = "This trip has already ended";
 
     private final TripRepository tripRepository;
+    private final BookingRepository bookingRepository;
     private final BikeRepository bikeRepository;
     private final HubRepository hubRepository;
     private final UsageRulesService usageRules;
     private final Clock clock;
 
-    public TripService(TripRepository tripRepository, BikeRepository bikeRepository, HubRepository hubRepository,
-            UsageRulesService usageRules, Clock clock) {
+    public TripService(TripRepository tripRepository, BookingRepository bookingRepository,
+            BikeRepository bikeRepository, HubRepository hubRepository, UsageRulesService usageRules, Clock clock) {
         this.tripRepository = tripRepository;
+        this.bookingRepository = bookingRepository;
         this.bikeRepository = bikeRepository;
         this.hubRepository = hubRepository;
         this.usageRules = usageRules;
@@ -42,17 +48,25 @@ public class TripService {
     }
 
     /**
-     * Unlocks an e-bike without a booking (R1, R7). Only an AVAILABLE e-bike at or above the minimum battery can be
-     * unlocked, and the user must be below the limit of active bookings or trips.
-     * Unlocking the e-bike assigned to the user's own booking comes with bookings (US-05).
+     * Unlocks an e-bike. The e-bike assigned to the user's own confirmed booking is unlocked and the booking is
+     * PICKED_UP (US-05, R6). Otherwise (R1, R7) only an AVAILABLE e-bike at or above the minimum battery can be
+     * unlocked, and the user's confirmed bookings and active trips together must be below the limit.
      */
     @Transactional
     public TripDto start(String userEmail, String bikeCode) {
         Bike bike = bikeRepository.findByCode(bikeCode).orElseThrow(() -> new BikeNotFoundException(bikeCode));
         UsageRuleValues rules = usageRules.current();
-        checkCanBeUnlocked(bike, rules.minBatteryToUse());
-        if (tripRepository.countByUserEmailAndStatus(userEmail, TripStatus.ACTIVE) >= rules.maxActiveBookings()) {
-            throw new TripRejectedException(ALREADY_ACTIVE);
+        Optional<Booking> booking = bookingRepository.findByUserEmailAndStatusAndAssignedBikeId(
+                userEmail, BookingStatus.CONFIRMED, bike.getId());
+        if (booking.isPresent()) {
+            booking.get().pickUp();
+        } else {
+            checkCanBeUnlocked(bike, rules.minBatteryToUse());
+            long active = tripRepository.countByUserEmailAndStatus(userEmail, TripStatus.ACTIVE)
+                    + bookingRepository.countByUserEmailAndStatus(userEmail, BookingStatus.CONFIRMED);
+            if (active >= rules.maxActiveBookings()) {
+                throw new TripRejectedException(ALREADY_ACTIVE);
+            }
         }
         Hub startHub = bike.getHub();
         bike.startTrip();
