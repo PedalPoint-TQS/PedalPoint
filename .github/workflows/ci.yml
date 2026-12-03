@@ -17,6 +17,9 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      # Checkstyle (config/checkstyle.xml); runs first so that a style error fails fast
+      - name: Lint
+        run: ./mvnw -B checkstyle:check@checkstyle
       # unit tests + integration test against Mosquitto (Testcontainers)
       - name: Build and test
         run: ./mvnw -B verify
@@ -51,6 +54,9 @@ jobs:
           path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
+      # Checkstyle (config/checkstyle.xml); runs first so that a style error fails fast
+      - name: Lint
+        run: ./mvnw -B checkstyle:check@checkstyle
       # unit tests (surefire) + integration tests (failsafe, Testcontainers; Docker is available on ubuntu-latest)
       - name: Build and test
         run: ./mvnw -B verify
