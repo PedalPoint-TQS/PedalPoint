@@ -1,0 +1,90 @@
+# Continuous delivery: after CI is green on main, build the images, publish them to GHCR and deploy them to the VM.
+# The VM is on the university network, so the deploy job runs on a self-hosted runner installed on the VM.
+# Setup, secrets and rollback: docs/deployment.md.
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # redeploy the current main by hand (Actions tab -> CD -> Run workflow)
+  workflow_dispatch:
+
+# one deployment at a time; a newer one waits for the running one instead of cancelling it
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # only for CI runs of a push to main in this repository (never for pull requests, forks included),
+    # or a manual run on main
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.vars.outputs.sha }}
+      registry: ${{ steps.vars.outputs.registry }}
+    strategy:
+      matrix:
+        image: [backend, frontend, simulator]
+    steps:
+      - name: Image names
+        id: vars
+        run: |
+          echo "sha=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+          echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.vars.outputs.sha }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ./${{ matrix.image }}
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.vars.outputs.registry }}/pedalpoint-${{ matrix.image }}:${{ steps.vars.outputs.sha }}
+          # links the package to this repository, so that the deploy job can pull it with GITHUB_TOKEN
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  deploy:
+    needs: publish
+    # the runner installed on the VM; only this workflow uses it, and it never runs for pull requests
+    runs-on: [self-hosted, pedalpoint-vm]
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.publish.outputs.sha }}
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy
+        run: ./infra/deploy/deploy.sh
+        env:
+          TAG: ${{ needs.publish.outputs.sha }}
+          # the same registry the images were pushed to (owner of the repository, in lower case)
+          REGISTRY: ${{ needs.publish.outputs.registry }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          PEDALPOINT_JWT_SECRET: ${{ secrets.PEDALPOINT_JWT_SECRET }}
+          PEDALPOINT_ADMIN_EMAIL: ${{ secrets.PEDALPOINT_ADMIN_EMAIL }}
+          PEDALPOINT_ADMIN_PASSWORD: ${{ secrets.PEDALPOINT_ADMIN_PASSWORD }}
