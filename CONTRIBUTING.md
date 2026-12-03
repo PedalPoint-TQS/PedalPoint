@@ -45,7 +45,7 @@ A story can only be moved to **Done** when:
 - [ ] its Gherkin scenarios are automated and pass: with Cucumber for backend behaviour; for Web UI stories, with component tests (Vitest) until Playwright is added in I4;
 - [ ] it has the tests of the right type (table below);
 - [ ] coverage on new code is at least **80%** and the SonarCloud quality gate passed;
-- [ ] CI is green: build, tests, lint where it exists (frontend now, backend when the linting task is done) and quality gate;
+- [ ] CI is green: build, tests, lint (backend, simulator and frontend) and quality gate;
 - [ ] if it touches the API, every new or changed endpoint is documented in OpenAPI (description, request, responses and errors) and shows in Swagger UI;
 - [ ] the pull request was approved by a teammate and the AI review findings are answered;
 - [ ] the pull request is merged into `main`, and, once continuous deployment is in place, the deployment succeeded.
@@ -67,7 +67,9 @@ A pull request can only be merged when all required checks are green and:
 - [ ] the story meets the Definition of Done above;
 - [ ] at least one other team member approved it (the author does not count);
 - [ ] the AI review findings are listed in the PR as accepted or rejected.
-Checks run today: backend build and tests (`./mvnw -B verify`), the SonarCloud quality gate (fails below 80% coverage on new code), and the frontend job (lint, tests, build). The task "Add linting to CI and make all checks required" adds backend linting and makes all of them required on `main`.
+Checks that run in CI (one job each): `backend` (lint, build and tests with `./mvnw -B verify`, SonarCloud quality gate that fails below 80% coverage on new code), `simulator` (lint, build and tests) and `frontend` (lint, tests, build). Together with the check `SonarCloud Code Analysis`, all of them must be green to merge into `main` (PDP-45).
+
+Java lint is Checkstyle with the rules in `backend/config/checkstyle.xml` (the simulator has an identical copy: change both together). Run it with `./mvnw checkstyle:check@checkstyle`; `./mvnw verify` runs it too. It checks imports, naming, braces, trailing whitespace, tabs and a line length of 140, in main and test code.
 
 Merge with **Squash and merge**, so each story becomes one commit on `main` with the PR title.
 
@@ -108,6 +110,7 @@ From `simulator/`:
 - External systems (telemetry, payments) are only used through their interfaces.
 - Document every endpoint for the OpenAPI documentation.
 - No secrets in the code. Use environment variables (see `docker-compose.yml`).
+- Checkstyle must pass (`./mvnw checkstyle:check@checkstyle`): no unused or star imports, no tabs, braces on every `if`, lines up to 140 characters.
 **Tests**
 
 - Unit tests: `*Test.java`, no Spring context, collaborators mocked.
@@ -122,7 +125,7 @@ From `simulator/`:
 - Elements used by tests get a stable `id` or `data-testid`.
 **Simulator**
 
-- Same Java rules as the backend (package `tqs.ua.pedalpoint.simulator`, constructor injection, pinned image versions in tests).
+- Same Java rules as the backend, including Checkstyle (package `tqs.ua.pedalpoint.simulator`, constructor injection, pinned image versions in tests).
 ## 8. Review checklist
 
 When reviewing a pull request, check that:
