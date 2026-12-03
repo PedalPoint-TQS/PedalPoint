@@ -71,7 +71,8 @@ jobs:
             backend/target/failsafe-reports
             backend/target/site/jacoco
             backend/target/site/jacoco-it
-      # Cucumber results to Xray: a new Test Execution in PDP, linked to the stories by the @PDP-<n> tags
+      # Xray, in two calls: 1) import the .feature files, which creates or updates the Tests and links them to the
+      # stories by the @PDP-<n> tags; 2) import cucumber.json into a new Test Execution of those Tests
       # only on push to main (not on PRs or Dependabot), also when the tests failed, if the report exists
       - name: Import Cucumber results into Xray
         if: >-
@@ -88,17 +89,31 @@ jobs:
             | curl -sS --fail-with-body -H 'Content-Type: application/json' --data @- \
               https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
           echo "::add-mask::$token"
+          # POST <url> <response file> <curl -F ...>; fails the step on a non-2xx answer, with the response body
+          xray_post() {
+            local url=$1 out=$2; shift 2
+            local status
+            status=$(curl -sS -o "$out" -w '%{http_code}' -H "Authorization: Bearer $token" "$@" "$url")
+            if [[ "$status" != 2* ]]; then
+              echo "::error::Xray call failed (HTTP $status): $url"; cat "$out"; exit 1
+            fi
+          }
+
+          # 1. feature files -> Tests in PDP
+          (cd src/test/resources/features && zip -qr "$RUNNER_TEMP/features.zip" . -i '*.feature')
+          xray_post 'https://xray.cloud.getxray.app/api/v2/import/feature?projectKey=PDP' \
+            "$RUNNER_TEMP/xray-features.json" -F "file=@$RUNNER_TEMP/features.zip;type=application/zip"
+          echo "Tests created or updated: $(jq '.updatedOrCreatedTests | length' "$RUNNER_TEMP/xray-features.json")"
+          jq -r '.errors[]? | "::warning::Xray feature import: \(.)"' "$RUNNER_TEMP/xray-features.json"
+
+          # 2. cucumber.json -> new Test Execution
           jq -n --arg summary "CI run ${GITHUB_SHA::7} on main" \
             '{fields: {project: {key: "PDP"}, summary: $summary, issuetype: {name: "Test Execution"}}}' \
             > "$RUNNER_TEMP/xray-info.json"
-          response=$(curl -sS -o "$RUNNER_TEMP/xray-response.json" -w '%{http_code}' \
-            -H "Authorization: Bearer $token" \
+          xray_post https://xray.cloud.getxray.app/api/v2/import/execution/cucumber/multipart \
+            "$RUNNER_TEMP/xray-response.json" \
             -F "info=@$RUNNER_TEMP/xray-info.json;type=application/json" \
-            -F "results=@target/cucumber-reports/cucumber.json;type=application/json" \
-            https://xray.cloud.getxray.app/api/v2/import/execution/cucumber/multipart)
-          if [[ "$response" != 2* ]]; then
-            echo "::error::Xray import failed (HTTP $response)"; cat "$RUNNER_TEMP/xray-response.json"; exit 1
-          fi
+            -F "results=@target/cucumber-reports/cucumber.json;type=application/json"
           echo "Test Execution: $(jq -r .key "$RUNNER_TEMP/xray-response.json")"
 
   frontend:
