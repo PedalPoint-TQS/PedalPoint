@@ -1,6 +1,6 @@
 # PedalPoint
 
-[![CI](https://github.com/irisslucas/PedalPoint/actions/workflows/ci.yml/badge.svg)](https://github.com/irisslucas/PedalPoint/actions/workflows/ci.yml)
+[![CI](https://github.com/PedalPoint-TQS/PedalPoint/actions/workflows/ci.yml/badge.svg)](https://github.com/PedalPoint-TQS/PedalPoint/actions/workflows/ci.yml)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=irisslucas_PedalPoint&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=irisslucas_PedalPoint)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=irisslucas_PedalPoint&metric=coverage)](https://sonarcloud.io/summary/new_code?id=irisslucas_PedalPoint)
 
@@ -27,7 +27,7 @@ All members are also developers.
 - API documentation: _(to add)_
 - Static analysis dashboard (SonarCloud): https://sonarcloud.io/summary/new_code?id=irisslucas_PedalPoint
 - Observability dashboard: _(to add)_
-- Deployed application: _(to add)_
+- Deployed application: http://deti-tqs-21.ua.pt (UA network or VPN)
 
 ## Repository structure
 
