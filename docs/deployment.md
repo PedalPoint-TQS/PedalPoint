@@ -72,7 +72,8 @@ recreated (`docker volume rm pedalpoint_db-data`, which deletes the data).
 
 ### 4. Repository settings for the public repository
 
-*Settings -> Actions -> General -> Fork pull request workflows*: require approval for all outside collaborators.
+*Settings -> Actions -> General -> Approval for running fork pull request workflows from contributors*:
+*Require approval for all external contributors*.
 Do not use the runner (`runs-on: [self-hosted, ...]`) in any workflow that runs for pull requests.
 
 ## First deployment and check
@@ -93,6 +94,9 @@ cat ~/.pedalpoint/last-good-tag                 # the version that last passed t
 - **Rollback is automatic** when the smoke test fails. The job then fails, and the previous version keeps running.
 - **Manual rollback**: *Run workflow* is always the current `main`. To go back to an older commit, revert it on `main`
   with a pull request (the history stays honest) and let CD deploy the revert.
+- **Database after a rollback**: the older backend runs on a schema that may have newer Flyway migrations. Flyway
+  ignores future migrations by default, but a migration that drops or renames a column would break the older version,
+  so such migrations must be done in two steps.
 - **Backup of the data**: `docker exec pedalpoint-db-1 pg_dump -U pp pedalpoint > pedalpoint.sql`.
 
 ## Troubleshooting
