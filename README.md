@@ -48,3 +48,4 @@ cd backend && ./mvnw verify   # unit + integration tests + Cucumber scenarios (n
 Try it: `curl "localhost:8080/api/hubs"` and `curl "localhost:8080/api/hubs/1/bikes?type=E_BIKE"`.
 
 The Gherkin scenarios live in `backend/src/test/resources/features`; after `./mvnw verify` the Cucumber report is in `backend/target/cucumber-reports/` (HTML, plus JSON for Xray).
+On every push to `main`, CI imports the Cucumber results into Xray as a new Test Execution in project PDP.

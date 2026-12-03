@@ -36,6 +36,8 @@ jobs:
         working-directory: backend
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # only says whether the Xray secrets exist; the values are passed to the import step alone
+      XRAY_CONFIGURED: ${{ secrets.XRAY_CLIENT_ID != '' && secrets.XRAY_CLIENT_SECRET != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,6 +71,35 @@ jobs:
             backend/target/failsafe-reports
             backend/target/site/jacoco
             backend/target/site/jacoco-it
+      # Cucumber results to Xray: a new Test Execution in PDP, linked to the stories by the @PDP-<n> tags
+      # only on push to main (not on PRs or Dependabot), also when the tests failed, if the report exists
+      - name: Import Cucumber results into Xray
+        if: >-
+          always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+          && github.actor != 'dependabot[bot]' && env.XRAY_CONFIGURED == 'true'
+          && hashFiles('backend/target/cucumber-reports/cucumber.json') != ''
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+        run: |
+          # credentials go through stdin, so they are not on the command line
+          token=$(jq -n --arg id "$XRAY_CLIENT_ID" --arg secret "$XRAY_CLIENT_SECRET" \
+              '{client_id: $id, client_secret: $secret}' \
+            | curl -sS --fail-with-body -H 'Content-Type: application/json' --data @- \
+              https://xray.cloud.getxray.app/api/v2/authenticate | jq -r .)
+          echo "::add-mask::$token"
+          jq -n --arg summary "CI run ${GITHUB_SHA::7} on main" \
+            '{fields: {project: {key: "PDP"}, summary: $summary, issuetype: {name: "Test Execution"}}}' \
+            > "$RUNNER_TEMP/xray-info.json"
+          response=$(curl -sS -o "$RUNNER_TEMP/xray-response.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $token" \
+            -F "info=@$RUNNER_TEMP/xray-info.json;type=application/json" \
+            -F "results=@target/cucumber-reports/cucumber.json;type=application/json" \
+            https://xray.cloud.getxray.app/api/v2/import/execution/cucumber/multipart)
+          if [[ "$response" != 2* ]]; then
+            echo "::error::Xray import failed (HTTP $response)"; cat "$RUNNER_TEMP/xray-response.json"; exit 1
+          fi
+          echo "Test Execution: $(jq -r .key "$RUNNER_TEMP/xray-response.json")"
 
   frontend:
     runs-on: ubuntu-latest
