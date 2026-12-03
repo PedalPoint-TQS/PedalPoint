@@ -1,4 +1,4 @@
-@epic-4 @US-17 @PDP-46 @wip
+@epic-4 @US-17 @PDP-46
 Feature: Register e-bikes
   As an operator
   I want to register e-bikes and cargo e-bikes at a hub

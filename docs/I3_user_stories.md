@@ -73,6 +73,7 @@ As an operator, I want to retire e-bikes that leave the fleet and reactivate the
 - AVAILABLE, CHARGING and MAINTENANCE e-bikes can be retired. RESERVED and IN_USE e-bikes cannot (R27).
 - A retired e-bike is not listed (US-04) and does not take a dock.
 - A retired e-bike can be reactivated: it becomes AVAILABLE, or CHARGING if its battery is below the minimum (R27, PO decision of 26/11).
+- Reactivating takes a dock again, so it is rejected at a full hub ("This hub is full"). The specification does not say this: it keeps the number of e-bikes at a hub within its capacity; to be confirmed with the PO.
 - Out of scope in I3: other manual state changes (MAINTENANCE comes with the tickets, epic 6), the state history (`BikeStateChange`, NFR7, needed for the SLA in I4) and the fleet dashboard (US-19).
 
 US-17 and US-18 are one Jira story (PDP-46), with one feature per US.

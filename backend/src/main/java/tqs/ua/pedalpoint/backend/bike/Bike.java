@@ -153,4 +153,20 @@ public class Bike {
         this.hub = endHub;
         this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
     }
+
+    /**
+     * Takes the e-bike out of the fleet (US-18, R27): RETIRED. It keeps its hub, but a retired e-bike is not
+     * listed and does not take a dock. The service decides which states can be retired.
+     */
+    public void retire() {
+        this.state = BikeState.RETIRED;
+    }
+
+    /**
+     * Brings a retired e-bike back (US-18, R27): AVAILABLE, or CHARGING when its battery is below
+     * {@code minBattery}.
+     */
+    public void reactivate(int minBattery) {
+        this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
+    }
 }
