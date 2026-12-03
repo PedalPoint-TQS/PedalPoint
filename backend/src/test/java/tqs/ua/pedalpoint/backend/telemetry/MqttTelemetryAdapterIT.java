@@ -74,4 +74,30 @@ class MqttTelemetryAdapterIT {
         await().atMost(Duration.ofSeconds(10)).untilAsserted(
                 () -> assertThat(received).extracting(TelemetryMessage::bikeCode).containsExactly("EB-002"));
     }
+
+        @Test
+    void readsMessagesFromSeveralEBikesThroughTheWildcard() throws Exception {
+        publish("EB-001", "{\"battery\":42}");
+        publish("EB-003", "{\"battery\":90}");
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(received)
+                .extracting(TelemetryMessage::bikeCode).containsExactlyInAnyOrder("EB-001", "EB-003"));
+    }
+
+    @Test
+    void ignoresTopicsOutsideTheTelemetryFilter() throws Exception {
+        publishTo("pedalpoint/bikes/EB-001/status", "{\"battery\":10}");
+        publishTo("pedalpoint/hubs/Biblioteca/telemetry", "{\"battery\":10}");
+        // published last: once it arrives, the two messages above would already have arrived if they matched
+        publish("EB-002", "{\"battery\":70}");
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(
+                () -> assertThat(received).extracting(TelemetryMessage::bikeCode).containsExactly("EB-002"));
+    }
+
+    private void publishTo(String topic, String payload) throws Exception {
+        MqttMessage message = new MqttMessage(payload.getBytes(StandardCharsets.UTF_8));
+        message.setQos(1);
+        publisher.publish(topic, message);
+    }
 }
