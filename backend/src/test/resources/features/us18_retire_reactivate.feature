@@ -1,4 +1,4 @@
-@epic-4 @US-18 @PDP-46 @wip
+@epic-4 @US-18 @PDP-46
 Feature: Retire and reactivate e-bikes
   As an operator
   I want to retire e-bikes that leave the fleet and reactivate them when they come back

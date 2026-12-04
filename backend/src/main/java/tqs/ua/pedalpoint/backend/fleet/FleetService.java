@@ -1,0 +1,99 @@
+package tqs.ua.pedalpoint.backend.fleet;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import tqs.ua.pedalpoint.backend.bike.Bike;
+import tqs.ua.pedalpoint.backend.bike.BikeRepository;
+import tqs.ua.pedalpoint.backend.bike.BikeState;
+import tqs.ua.pedalpoint.backend.bike.HubNotFoundException;
+import tqs.ua.pedalpoint.backend.hub.Hub;
+import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
+
+/** The operator's work on the fleet: register e-bikes, retire them and bring them back (US-17, US-18). */
+@Service
+public class FleetService {
+
+    static final String CODE_EXISTS = "E-bike code already exists";
+    static final String HUB_FULL = "This hub is full";
+    static final String RESERVED = "This e-bike is reserved";
+    static final String IN_USE = "This e-bike is in use";
+    static final String ALREADY_RETIRED = "This e-bike is already retired";
+    static final String NOT_RETIRED = "Only a retired e-bike can be reactivated";
+
+    private final BikeRepository bikeRepository;
+    private final HubRepository hubRepository;
+    private final UsageRulesService usageRules;
+
+    public FleetService(BikeRepository bikeRepository, HubRepository hubRepository, UsageRulesService usageRules) {
+        this.bikeRepository = bikeRepository;
+        this.hubRepository = hubRepository;
+        this.usageRules = usageRules;
+    }
+
+    /**
+     * US-17 (R26): registers an e-bike at a hub. It is AVAILABLE, or CHARGING when its battery is below the
+     * minimum. The code must be new and the hub must have a free dock.
+     */
+    @Transactional
+    public FleetBikeDto register(RegisterBikeRequest request) {
+        String code = request.code().trim();
+        Hub hub = hubRepository.findById(request.hubId()).orElseThrow(() -> new HubNotFoundException(request.hubId()));
+        if (bikeRepository.existsByCode(code)) {
+            throw new FleetRejectedException(CODE_EXISTS);
+        }
+        if (!hasFreeDock(hub)) {
+            throw new FleetRejectedException(HUB_FULL);
+        }
+        int battery = request.batteryLevel();
+        BikeState state = battery < usageRules.minBatteryToUse() ? BikeState.CHARGING : BikeState.AVAILABLE;
+        Bike bike = new Bike(code, request.type(), state, battery, hub);
+        try {
+            return FleetBikeDto.from(bikeRepository.saveAndFlush(bike));
+        } catch (DataIntegrityViolationException e) {
+            // two operators registered the same code at the same time: the unique index decided
+            throw new FleetRejectedException(CODE_EXISTS);
+        }
+    }
+
+    /** US-18 (R27): retires an e-bike that is AVAILABLE, CHARGING or MAINTENANCE; never a reserved or used one. */
+    @Transactional
+    public FleetBikeDto retire(Long id) {
+        Bike bike = find(id);
+        switch (bike.getState()) {
+            case RESERVED -> throw new FleetRejectedException(RESERVED);
+            case IN_USE -> throw new FleetRejectedException(IN_USE);
+            case RETIRED -> throw new FleetRejectedException(ALREADY_RETIRED);
+            default -> bike.retire();
+        }
+        return FleetBikeDto.from(bike);
+    }
+
+    /**
+     * US-18 (R27): brings a retired e-bike back: AVAILABLE, or CHARGING below the minimum battery. It takes a dock
+     * again, so the hub must have one free (an assumption of this story: the specification does not say it).
+     */
+    @Transactional
+    public FleetBikeDto reactivate(Long id) {
+        Bike bike = find(id);
+        if (bike.getState() != BikeState.RETIRED) {
+            throw new FleetRejectedException(NOT_RETIRED);
+        }
+        if (!hasFreeDock(bike.getHub())) {
+            throw new FleetRejectedException(HUB_FULL);
+        }
+        bike.reactivate(usageRules.minBatteryToUse());
+        return FleetBikeDto.from(bike);
+    }
+
+    private Bike find(Long id) {
+        return bikeRepository.findById(id).orElseThrow(() -> new FleetBikeNotFoundException(id));
+    }
+
+    /** Free docks: capacity minus the e-bikes parked at the hub that are not RETIRED (R9, R26). */
+    private boolean hasFreeDock(Hub hub) {
+        return bikeRepository.countByHubIdAndStateNot(hub.getId(), BikeState.RETIRED) < hub.getCapacity();
+    }
+}
