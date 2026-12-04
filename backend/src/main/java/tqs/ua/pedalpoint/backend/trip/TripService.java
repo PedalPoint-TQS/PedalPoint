@@ -8,11 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import tqs.ua.pedalpoint.backend.bike.Bike;
+import tqs.ua.pedalpoint.backend.bike.BikeRepository;
+import tqs.ua.pedalpoint.backend.bike.BikeState;
 import tqs.ua.pedalpoint.backend.booking.Booking;
 import tqs.ua.pedalpoint.backend.booking.BookingRepository;
 import tqs.ua.pedalpoint.backend.booking.BookingStatus;
-import tqs.ua.pedalpoint.backend.bike.BikeRepository;
-import tqs.ua.pedalpoint.backend.bike.BikeState;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
 import tqs.ua.pedalpoint.backend.rules.UsageRuleValues;

@@ -65,7 +65,7 @@ class BookingServiceTest {
         service = new BookingService(bookingRepository, bikeRepository, hubRepository, tripRepository, usageRules,
                 Clock.fixed(NOW, ZoneOffset.UTC), CHARGE_PER_MINUTE);
         lenient().when(usageRules.current()).thenReturn(new UsageRuleValues(120, 7, 10, MIN_BATTERY, 1));
-        lenient().when(hubRepository.findById(2L)).thenReturn(Optional.of(biblioteca));
+        lenient().when(hubRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(biblioteca));
         lenient().when(bookingRepository.save(any(Booking.class))).thenAnswer(call -> call.getArgument(0));
     }
 
@@ -174,8 +174,18 @@ class BookingServiceTest {
     }
 
     @Test
+    void theHubIsLockedBeforeCountingSoConcurrentBookingsAreMadeOneAtATime() {
+        bikes(bike("EB-001", BikeState.AVAILABLE, 80));
+
+        service.create(TIAGO, request(at("10:00"), at("11:00")));
+
+        verify(hubRepository).findByIdForUpdate(2L);
+        verify(hubRepository, never()).findById(any());
+    }
+
+    @Test
     void anUnknownHubIsNotFound() {
-        when(hubRepository.findById(99L)).thenReturn(Optional.empty());
+        when(hubRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
         CreateBookingRequest request = new CreateBookingRequest(99L, BikeType.E_BIKE, at("10:00"), at("11:00"));
 
         assertThatThrownBy(() -> service.create(TIAGO, request)).isInstanceOf(HubNotFoundException.class);

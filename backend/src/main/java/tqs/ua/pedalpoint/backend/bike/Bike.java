@@ -169,4 +169,19 @@ public class Bike {
     public void reactivate(int minBattery) {
         this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
     }
+
+    /** Assigns the e-bike to a booking 10 minutes before its start (US-05, R6): only an AVAILABLE e-bike. */
+    public void reserve() {
+        if (state != BikeState.AVAILABLE) {
+            throw new IllegalStateException("Only an AVAILABLE e-bike can be reserved, " + code + " is " + state);
+        }
+        this.state = BikeState.RESERVED;
+    }
+
+    /** The booking of a RESERVED e-bike was cancelled or expired: it is AVAILABLE again. */
+    public void release() {
+        if (state == BikeState.RESERVED) {
+            this.state = BikeState.AVAILABLE;
+        }
+    }
 }

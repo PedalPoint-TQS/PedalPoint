@@ -62,10 +62,14 @@ public class BookingService {
         this.chargePercentPerMinute = chargePercentPerMinute;
     }
 
-    /** Creates a confirmed booking, or explains why it cannot be made. */
+    /**
+     * Creates a confirmed booking, or explains why it cannot be made. The hub is locked first, so the bookings at a hub
+     * are made one at a time: two users cannot both pass the availability check for the last free e-bike.
+     */
     @Transactional
     public BookingDto create(String userEmail, CreateBookingRequest request) {
-        Hub hub = hubRepository.findById(request.hubId()).orElseThrow(() -> new HubNotFoundException(request.hubId()));
+        Hub hub = hubRepository.findByIdForUpdate(request.hubId())
+                .orElseThrow(() -> new HubNotFoundException(request.hubId()));
         UsageRuleValues rules = usageRules.current();
         Instant now = clock.instant();
         checkPeriod(request.startAt(), request.endAt(), now, rules);
