@@ -1,4 +1,4 @@
-@epic-2 @US-04
+@epic-2 @US-04 @PDP-20
 Feature: See the available e-bikes at a hub
   As a student
   I want to see the e-bikes available at each hub, by type

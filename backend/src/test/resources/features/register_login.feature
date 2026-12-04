@@ -1,4 +1,4 @@
-@epic-1 @US-01
+@epic-1 @US-01 @PDP-19
 Feature: Register and log in with a @ua.pt email
   Scenario: Register with a UA email
     Given no account exists for "ana@ua.pt"
