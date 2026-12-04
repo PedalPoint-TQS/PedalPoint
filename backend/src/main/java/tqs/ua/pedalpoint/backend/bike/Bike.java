@@ -154,18 +154,19 @@ public class Bike {
         this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
     }
 
-    /** Assigns the e-bike to a booking 10 minutes before its start (US-05, R6): only an AVAILABLE e-bike. */
-    public void reserve() {
-        if (state != BikeState.AVAILABLE) {
-            throw new IllegalStateException("Only an AVAILABLE e-bike can be reserved, " + code + " is " + state);
-        }
-        this.state = BikeState.RESERVED;
+    /**
+     * Takes the e-bike out of the fleet (US-18, R27): RETIRED. It keeps its hub, but a retired e-bike is not
+     * listed and does not take a dock. The service decides which states can be retired.
+     */
+    public void retire() {
+        this.state = BikeState.RETIRED;
     }
 
-    /** The booking of a RESERVED e-bike was cancelled or expired: it is AVAILABLE again. */
-    public void release() {
-        if (state == BikeState.RESERVED) {
-            this.state = BikeState.AVAILABLE;
-        }
+    /**
+     * Brings a retired e-bike back (US-18, R27): AVAILABLE, or CHARGING when its battery is below
+     * {@code minBattery}.
+     */
+    public void reactivate(int minBattery) {
+        this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
     }
 }
