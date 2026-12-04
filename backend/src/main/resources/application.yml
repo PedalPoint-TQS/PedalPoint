@@ -38,6 +38,13 @@ pedalpoint:
     booking-grace-minutes: 10
     min-battery-to-use: 20
     max-active-bookings: 1
+  # Charge the hubs give a docked e-bike (R23); used to know if a CHARGING e-bike can serve a booking (US-05)
+  charging:
+    percent-per-minute: 1
+  bookings:
+    scheduler:
+      # every minute: expire bookings not picked up in time, assign e-bikes 10 minutes before the start (R6)
+      enabled: true
   # First admin account, created at startup if it does not exist. Empty by default: no admin is created.
   admin:
     email: ${PEDALPOINT_ADMIN_EMAIL:}

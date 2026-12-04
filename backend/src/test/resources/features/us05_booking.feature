@@ -1,4 +1,4 @@
-@epic-2 @US-05 @PDP-41 @wip
+@epic-2 @US-05 @PDP-41
 Feature: Book an e-bike for a period
   As a student
   I want to book an e-bike of a given type at a hub for a period

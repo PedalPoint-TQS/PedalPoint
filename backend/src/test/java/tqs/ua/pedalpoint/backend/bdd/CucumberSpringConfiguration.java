@@ -13,9 +13,12 @@ import io.cucumber.spring.CucumberContextConfiguration;
 import tqs.ua.pedalpoint.backend.MosquittoContainer;
 import tqs.ua.pedalpoint.backend.TestcontainersConfiguration;
 
-/** One Spring context (full app + PostgreSQL and Mosquitto in containers) shared by all Cucumber scenarios. */
+/**
+ * One Spring context (full app + PostgreSQL and Mosquitto in containers) shared by all Cucumber scenarios.
+ * The booking scheduler is off: the scenarios set the time and BookingSteps processes the due bookings after each step.
+ */
 @CucumberContextConfiguration
-@SpringBootTest
+@SpringBootTest(properties = "pedalpoint.bookings.scheduler.enabled=false")
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, CucumberSpringConfiguration.ClockConfiguration.class })
 public class CucumberSpringConfiguration {

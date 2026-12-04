@@ -27,6 +27,9 @@ import tqs.ua.pedalpoint.backend.bike.Bike;
 import tqs.ua.pedalpoint.backend.bike.BikeRepository;
 import tqs.ua.pedalpoint.backend.bike.BikeState;
 import tqs.ua.pedalpoint.backend.bike.BikeType;
+import tqs.ua.pedalpoint.backend.booking.Booking;
+import tqs.ua.pedalpoint.backend.booking.BookingRepository;
+import tqs.ua.pedalpoint.backend.booking.BookingStatus;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
 import tqs.ua.pedalpoint.backend.rules.UsageRuleValues;
@@ -43,6 +46,8 @@ class TripServiceTest {
     @Mock
     private TripRepository tripRepository;
     @Mock
+    private BookingRepository bookingRepository;
+    @Mock
     private BikeRepository bikeRepository;
     @Mock
     private HubRepository hubRepository;
@@ -57,7 +62,7 @@ class TripServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TripService(tripRepository, bikeRepository, hubRepository, usageRules,
+        service = new TripService(tripRepository, bookingRepository, bikeRepository, hubRepository, usageRules,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         lenient().when(usageRules.current()).thenReturn(new UsageRuleValues(120, 7, 10, MIN_BATTERY, 1));
         lenient().when(usageRules.minBatteryToUse()).thenReturn(MIN_BATTERY);
@@ -129,6 +134,37 @@ class TripServiceTest {
         when(tripRepository.countByUserEmailAndStatus(TIAGO, TripStatus.ACTIVE)).thenReturn(1L);
 
         assertThat(service.start(TIAGO, "EB-002").status()).isEqualTo(TripStatus.ACTIVE);
+    }
+
+    // --- US-05/US-06: unlock with a booking ---
+
+    @Test
+    void unlockingTheBikeAssignedToMyBookingPicksTheBookingUp() {
+        Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+        ReflectionTestUtils.setField(bike, "id", 11L);
+        Booking booking = new Booking(TIAGO, residencias, BikeType.E_BIKE, NOW.plusSeconds(300), NOW.plusSeconds(3900),
+                NOW.minusSeconds(3600));
+        booking.assign(bike);
+        when(bookingRepository.findByUserEmailAndStatusAndAssignedBikeId(TIAGO, BookingStatus.CONFIRMED, 11L))
+                .thenReturn(Optional.of(booking));
+
+        TripDto trip = service.start(TIAGO, "EB-001");
+
+        assertThat(trip.status()).isEqualTo(TripStatus.ACTIVE);
+        assertThat(trip.startHub()).isEqualTo("Residências");
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.PICKED_UP);
+        assertThat(bike.getState()).isEqualTo(BikeState.IN_USE);
+    }
+
+    @Test
+    void aConfirmedBookingCountsAsAnActiveBookingOrTrip() {
+        Bike bike = parked("EB-002", BikeState.AVAILABLE, 80, residencias);
+        when(bookingRepository.countByUserEmailAndStatus(TIAGO, BookingStatus.CONFIRMED)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-002"))
+                .isInstanceOf(TripRejectedException.class)
+                .hasMessage("You already have an active booking or trip");
+        assertThat(bike.getState()).isEqualTo(BikeState.AVAILABLE);
     }
 
     @Test
