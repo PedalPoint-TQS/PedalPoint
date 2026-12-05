@@ -7,6 +7,7 @@ Feature: Set the rules of use
   Background:
     Given I am logged in as "paulo@ua.pt" with role "CLIENT_MANAGER"
 
+  @TEST_PDP-133
   Scenario: The initial rules are the values of the specification
     When I read the usage rules
     Then the usage rules are:
@@ -16,6 +17,7 @@ Feature: Set the rules of use
       | minBatteryToUse       | 20%        |
       | maxActiveBookings     | 1          |
 
+  @TEST_PDP-131
   Scenario: Change the usage rules
     When I set the usage rules to:
       | maxTripDuration       | 90 minutes |
@@ -31,6 +33,7 @@ Feature: Set the rules of use
       | minBatteryToUse       | 25%        |
       | maxActiveBookings     | 1          |
 
+  @TEST_PDP-132
   Scenario Outline: Invalid values are rejected
     When I set the usage rule "<rule>" to "<value>"
     Then the response status is 400
@@ -47,7 +50,7 @@ Feature: Set the rules of use
       | maxActiveBookings     | 0           |
 
   # @wip until bookings exist (US-05, PDP-41): the steps of this scenario are written with that story.
-  @wip
+  @wip @TEST_PDP-134
   Scenario: A changed rule only applies to new bookings
     Given the time is "2026-12-07 09:00"
     And the hub "Biblioteca" exists
@@ -59,6 +62,7 @@ Feature: Set the rules of use
     Then the e-bike of the booking of "tiago@ua.pt" can be picked up until "2026-12-07 10:10"
     And the e-bike of the booking of "beatriz@ua.pt" can be picked up until "2026-12-07 10:05"
 
+  @TEST_PDP-130
   Scenario Outline: Only the university manager and the admin can change the rules
     Given I am logged in as "<email>" with role "<role>"
     When I set the usage rule "maxActiveBookings" to "1"

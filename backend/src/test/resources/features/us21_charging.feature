@@ -8,6 +8,7 @@ Feature: Charging and minimum battery
     Given the minimum battery to use an e-bike is 20%
     And every hub charges e-bikes at 1% per minute
 
+  @TEST_PDP-75
   Scenario Outline: An e-bike at a hub below the minimum battery is charging
     Given the e-bike "EB-001" is parked at hub "Biblioteca"
     When the telemetry source publishes battery <battery>% for "EB-001"
@@ -20,6 +21,7 @@ Feature: Charging and minimum battery
       | 20      | AVAILABLE |
       | 80      | AVAILABLE |
 
+  @TEST_PDP-74
   Scenario Outline: Charging at 1% per minute
     Given the e-bike "EB-001" arrived at hub "Biblioteca" with battery <start>%
     When <minutes> minutes pass
