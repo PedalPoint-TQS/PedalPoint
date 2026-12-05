@@ -315,7 +315,36 @@ class TripServiceTest {
         assertThatThrownBy(() -> service.end(TIAGO, 99L)).isInstanceOf(TripNotFoundException.class);
     }
 
+    // --- PDP-48: my trips ---
+
+    @Test
+    void myTripsListTheActiveTripFirstThenTheMostRecentlyEnded() {
+        Trip endedFirst = trip(1L, "EB-001", NOW.minusSeconds(7200), NOW.minusSeconds(6000));
+        Trip active = trip(2L, "EB-002", NOW.minusSeconds(600), null);
+        Trip endedLast = trip(3L, "EB-003", NOW.minusSeconds(4000), NOW.minusSeconds(3000));
+        when(tripRepository.findByUserEmail(TIAGO)).thenReturn(List.of(endedFirst, active, endedLast));
+
+        List<TripDto> trips = service.findMine(TIAGO);
+
+        assertThat(trips).extracting(TripDto::id).containsExactly(2L, 3L, 1L);
+        assertThat(trips.get(0).status()).isEqualTo(TripStatus.ACTIVE);
+        assertThat(trips.get(0).endHub()).isNull();
+        assertThat(trips.get(1).endHub()).isEqualTo("Biblioteca");
+        assertThat(trips.get(1).endedAt()).isEqualTo(NOW.minusSeconds(3000));
+    }
+
     // --- helpers ---
+
+    /** A trip of TIAGO from Residências; ended at Biblioteca when {@code endedAt} is not null. */
+    private Trip trip(Long id, String code, Instant startedAt, Instant endedAt) {
+        Bike bike = new Bike(code, BikeType.E_BIKE, BikeState.AVAILABLE, 80, residencias);
+        Trip trip = new Trip(TIAGO, bike, residencias, startedAt);
+        if (endedAt != null) {
+            trip.end(biblioteca, endedAt);
+        }
+        ReflectionTestUtils.setField(trip, "id", id);
+        return trip;
+    }
 
     private Bike parked(String code, BikeState state, int battery, Hub hub) {
         Bike bike = new Bike(code, BikeType.E_BIKE, state, battery, hub);

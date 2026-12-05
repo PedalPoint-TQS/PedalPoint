@@ -2,6 +2,7 @@ package tqs.ua.pedalpoint.backend.trip;
 
 import java.time.Clock;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -29,6 +30,12 @@ public class TripService {
     static final String LOCK_AT_HUB = "Lock the e-bike at a hub to end the trip";
     static final String HUB_FULL = "This hub is full";
     static final String ALREADY_ENDED = "This trip has already ended";
+
+    /** Active trip first, then the most recently ended (the start time breaks ties). */
+    private static final Comparator<Trip> MOST_RELEVANT_FIRST = Comparator
+            .comparing(Trip::isActive).reversed()
+            .thenComparing(Trip::getEndedAt, Comparator.nullsFirst(Comparator.reverseOrder()))
+            .thenComparing(Trip::getStartedAt, Comparator.reverseOrder());
 
     private final TripRepository tripRepository;
     private final BookingRepository bookingRepository;
@@ -99,6 +106,15 @@ public class TripService {
         bike.endTripAt(hub, usageRules.minBatteryToUse());
         trip.end(hub, clock.instant());
         return TripDto.from(trip);
+    }
+
+    /** The user's trips: the active one first, then the ended ones, the most recently ended first. */
+    @Transactional(readOnly = true)
+    public List<TripDto> findMine(String userEmail) {
+        return tripRepository.findByUserEmail(userEmail).stream()
+                .sorted(MOST_RELEVANT_FIRST)
+                .map(TripDto::from)
+                .toList();
     }
 
     private static void checkCanBeUnlocked(Bike bike, int minBattery) {
