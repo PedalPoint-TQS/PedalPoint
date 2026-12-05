@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { App } from '../App';
 import { AuthProvider } from '../auth';
+import { LocationProbe } from './LocationProbe';
 
 /** Renders the whole app at `path`, optionally with a token already in the session. */
 export function renderApp(path: string, token?: string) {
@@ -13,6 +14,7 @@ export function renderApp(path: string, token?: string) {
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
         <App />
+        <LocationProbe />
       </AuthProvider>
     </MemoryRouter>,
   );
