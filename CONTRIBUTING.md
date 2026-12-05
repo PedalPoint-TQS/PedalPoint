@@ -8,16 +8,18 @@ Story work goes to `dev`; `main` only receives releases from `dev`.
 
 1. Pick a story that meets the Definition of Ready (section 3) and move it to **In Progress**.
 2. Create a branch from an up-to-date `dev`:
-```bash
-git checkout dev && git pull
-git checkout -b PDP-<number>-<short-description>
-```
+
+   ```bash
+   git checkout dev && git pull
+   git checkout -b PDP-<number>-<short-description>
+   ```
 
 3. Commit often on your branch. Before pushing, run the tests (see section 6).
 4. Open a pull request to `dev`, with yourself as Assignee, and fill in the template:
-```bash
-gh pr create --base dev --assignee @me
-```
+
+   ```bash
+   gh pr create --base dev --assignee @me
+   ```
 
 5. Ask a teammate and Copilot to review it.
 6. After the merge, delete the branch and move the Jira item to **Done** once the Definition of Done (section 4) is met.
@@ -76,7 +78,7 @@ A pull request can only be merged when all required checks are green and:
 - [ ] the story meets the Definition of Done above;
 - [ ] at least one other team member approved it (the author does not count);
 - [ ] the AI review findings are listed in the PR as accepted or rejected.
-Checks that run in CI (one job each): `backend` (lint, build and tests with `./mvnw -B verify`, SonarCloud quality gate that fails below 80% coverage on new code), `simulator` (lint, build and tests) and `frontend` (lint, tests, build). Together with the check `SonarCloud Code Analysis`, all of them must be green to merge into `dev` or `main` (PDP-45).
+Checks that run in CI (one job each): `backend` (lint, build and tests with `./mvnw -B verify`, SonarCloud quality gate that fails below 80% coverage on new code), `simulator` (lint, build and tests) and `frontend` (lint, tests, build). These three are the required checks on `dev` and `main`: all of them must be green to merge into `dev` or `main` (PDP-45). The SonarCloud quality gate runs inside the `backend` job, so coverage below 80% on new code fails `backend`.
 
 Java lint is Checkstyle with the rules in `backend/config/checkstyle.xml` (the simulator has an identical copy: change both together). Run it with `./mvnw checkstyle:check@checkstyle`; `./mvnw verify` runs it too. It checks imports, naming, braces, trailing whitespace, tabs and a line length of 140, in main and test code.
 
