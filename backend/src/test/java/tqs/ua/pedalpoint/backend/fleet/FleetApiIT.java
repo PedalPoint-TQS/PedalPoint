@@ -1,10 +1,14 @@
 package tqs.ua.pedalpoint.backend.fleet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +23,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+
+import com.jayway.jsonpath.JsonPath;
 
 import tqs.ua.pedalpoint.backend.TestcontainersConfiguration;
 import tqs.ua.pedalpoint.backend.bike.Bike;
@@ -70,7 +76,7 @@ class FleetApiIT {
     void cleanUp() {
         bikeRepository.findAll().stream().filter(bike -> bike.getCode().startsWith(PREFIX))
                 .forEach(bikeRepository::delete);
-        hubRepository.deleteAll(java.util.List.of(hub, tiny));
+        hubRepository.deleteAll(List.of(hub, tiny));
     }
 
     // --- security ---
@@ -81,6 +87,7 @@ class FleetApiIT {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/operator/bikes/1/retire")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/operator/bikes/1/reactivate")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/operator/bikes")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -90,9 +97,93 @@ class FleetApiIT {
         register(Role.USER, "FL-2", hub, 80).andExpect(status().isForbidden());
         asRole(Role.USER, "/api/operator/bikes/" + bike.getId() + "/retire").andExpect(status().isForbidden());
         asRole(Role.USER, "/api/operator/bikes/" + bike.getId() + "/reactivate").andExpect(status().isForbidden());
+        fleet(Role.USER, "").andExpect(status().isForbidden());
 
         assertThat(bikeRepository.findByCode("FL-2")).isEmpty();
         assertThat(bikeRepository.findByCode("FL-1").orElseThrow().getState()).isEqualTo(BikeState.AVAILABLE);
+    }
+
+    // --- list the fleet (PDP-51) ---
+
+    @Test
+    void theFleetHasEveryStateOrderedByHubThenCodeWithInUseLast() throws Exception {
+        // created out of order: the order comes from the query
+        bike("FL-4", BikeState.IN_USE, 60, null);
+        bike("FL-3", BikeState.RETIRED, 50, tiny);
+        bike("FL-2", BikeState.MAINTENANCE, 40, hub);
+        bike("FL-1", BikeState.AVAILABLE, 90, hub);
+        bike("FL-5", BikeState.CHARGING, 10, hub);
+        bike("FL-6", BikeState.RESERVED, 80, hub);
+
+        String response = fleet(Role.OPERATOR, "").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // other tests and the seed data may have e-bikes too: only ours are checked
+        List<String> codes = JsonPath.read(response, "$[?(@.code =~ /FL-.*/)].code");
+        // "Fleet IT hub" < "Fleet IT tiny"; the e-bike in use has no hub
+        assertThat(codes).containsExactly("FL-1", "FL-2", "FL-5", "FL-6", "FL-3", "FL-4");
+        List<String> states = JsonPath.read(response, "$[?(@.code =~ /FL-.*/)].state");
+        assertThat(states).containsExactly("AVAILABLE", "MAINTENANCE", "CHARGING", "RESERVED", "RETIRED", "IN_USE");
+        List<String> hubs = JsonPath.read(response, "$[?(@.code == 'FL-3')].hub");
+        assertThat(hubs).containsExactly("Fleet IT tiny");
+        List<Object> inUseHub = JsonPath.read(response, "$[?(@.code == 'FL-4')].hubId");
+        assertThat(inUseHub).containsExactly((Object) null);
+    }
+
+    @Test
+    void anAdminCanListTheFleetToo() throws Exception {
+        bike("FL-1", BikeState.AVAILABLE, 90, hub);
+
+        fleet(Role.ADMIN, "?hubId=" + hub.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("FL-1"));
+    }
+
+    @Test
+    void theFleetCanBeFilteredByHubByStateOrBoth() throws Exception {
+        bike("FL-1", BikeState.AVAILABLE, 90, hub);
+        bike("FL-2", BikeState.RETIRED, 50, hub);
+        bike("FL-3", BikeState.RETIRED, 50, tiny);
+
+        fleet(Role.OPERATOR, "?hubId=" + hub.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].code").value("FL-1"))
+                .andExpect(jsonPath("$[1].code").value("FL-2"));
+
+        String retired = fleet(Role.OPERATOR, "?state=RETIRED").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<String> states = JsonPath.read(retired, "$[*].state");
+        assertThat(states).isNotEmpty().allMatch("RETIRED"::equals);
+        List<String> codes = JsonPath.read(retired, "$[?(@.code =~ /FL-.*/)].code");
+        assertThat(codes).containsExactly("FL-2", "FL-3");
+
+        fleet(Role.OPERATOR, "?hubId=" + hub.getId() + "&state=RETIRED").andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].code").value("FL-2"));
+    }
+
+    @Test
+    void anUnknownHubGivesAnEmptyListAndAnUnknownStateA400() throws Exception {
+        fleet(Role.OPERATOR, "?hubId=999999").andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        fleet(Role.OPERATOR, "?state=BROKEN").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").exists());
+    }
+
+    @Test
+    void aHubIdThatIsNotANumberIsA400ProblemResponse() throws Exception {
+        fleet(Role.OPERATOR, "?hubId=abc").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").exists());
+    }
+
+    @Test
+    void theFleetIsLoadedWithItsHubsInOneQuery() {
+        bike("FL-1", BikeState.AVAILABLE, 90, hub);
+
+        // outside a transaction the entities are detached: a lazy hub would throw LazyInitializationException
+        List<Bike> fleet = bikeRepository.findFleet(hub.getId(), null);
+
+        assertThat(fleet).extracting(b -> b.getHub().getName()).containsExactly("Fleet IT hub");
     }
 
     // --- register ---
@@ -250,6 +341,17 @@ class FleetApiIT {
     void theApiDocsDescribeTheFleetEndpointsWithBearerAuthAndTheirErrors() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/operator/bikes'].get.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/api/operator/bikes'].get.parameters[*].name").value(
+                        containsInAnyOrder("hubId", "state")))
+                .andExpect(jsonPath("$.paths['/api/operator/bikes'].get.responses['200']").exists())
+                .andExpect(jsonPath("$.paths['/api/operator/bikes'].get.responses['400']").exists())
+                .andExpect(jsonPath("$.paths['/api/operator/bikes'].get.responses['401']").exists())
+                .andExpect(jsonPath("$.paths['/api/operator/bikes'].get.responses['403']").exists())
+                .andExpect(jsonPath("$.components.schemas.FleetBikeDto.properties.hubId.description")
+                        .value(containsString("null while it is in use")))
+                .andExpect(jsonPath("$.components.schemas.FleetBikeDto.properties.hub.description")
+                        .value(containsString("null while it is in use")))
                 .andExpect(jsonPath("$.paths['/api/operator/bikes'].post.security[0].bearerAuth").exists())
                 .andExpect(jsonPath("$.paths['/api/operator/bikes'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/api/operator/bikes'].post.responses['400']").exists())
@@ -276,13 +378,17 @@ class FleetApiIT {
                 .contentType(MediaType.APPLICATION_JSON).content(body(code, hub, battery)));
     }
 
+    private ResultActions fleet(Role role, String query) throws Exception {
+        return mvc.perform(get("/api/operator/bikes" + query).header(HttpHeaders.AUTHORIZATION, bearer(role)));
+    }
+
     private ResultActions asRole(Role role, String path) throws Exception {
         return mvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, bearer(role)));
     }
 
     private long idOf(ResultActions result) throws Exception {
         String response = result.andReturn().getResponse().getContentAsString();
-        return ((Number) com.jayway.jsonpath.JsonPath.read(response, "$.id")).longValue();
+        return ((Number) JsonPath.read(response, "$.id")).longValue();
     }
 
     private String bearer(Role role) {

@@ -1,10 +1,14 @@
 package tqs.ua.pedalpoint.backend.fleet;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -16,10 +20,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import tqs.ua.pedalpoint.backend.bike.BikeState;
 
 /** Fleet management for operators; /api/operator/** needs the role OPERATOR or ADMIN (SecurityConfig). */
 @RestController
-@Tag(name = "Fleet (operator)", description = "Register e-bikes and take them out of the fleet or bring them back")
+@Tag(name = "Fleet (operator)", description = "List the fleet, register e-bikes and take them out of the fleet or bring them back")
 @SecurityRequirement(name = "bearerAuth")
 public class FleetController {
 
@@ -27,6 +32,23 @@ public class FleetController {
 
     public FleetController(FleetService fleetService) {
         this.fleetService = fleetService;
+    }
+
+    /** PDP-51: the fleet for the operator page. */
+    @GetMapping("/api/operator/bikes")
+    @Operation(summary = "List the fleet",
+            description = "Every e-bike of the fleet in any state, retired included, ordered by hub name then code. "
+                    + "E-bikes in use are not parked at a hub (hubId and hub are null) and come last. "
+                    + "An unknown hubId gives an empty list.")
+    @ApiResponse(responseCode = "200", description = "The e-bikes, possibly none")
+    @ApiResponse(responseCode = "400", description = "Unknown state or a hubId that is not a number",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "No valid token", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Not an operator or admin", content = @Content)
+    public List<FleetBikeDto> list(
+            @Parameter(description = "Only the e-bikes parked at this hub") @RequestParam(required = false) Long hubId,
+            @Parameter(description = "Only the e-bikes in this state") @RequestParam(required = false) BikeState state) {
+        return fleetService.findFleet(hubId, state);
     }
 
     /** US-17: registers an e-bike at a hub. */

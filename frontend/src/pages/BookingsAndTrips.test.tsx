@@ -52,14 +52,14 @@ describe('Scenario: Book an e-bike from a hub page', () => {
     await book('E_BIKE', tomorrowAt('09:00'), tomorrowAt('10:00'));
 
     expect(await screen.findByRole('heading', { name: 'My activity' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('E-bike booked.');
+    expect(screen.getByText('E-bike booked.')).toHaveAttribute('role', 'status');
     expect(document.activeElement).toHaveAttribute('id', 'activity-message');
     // the message is cleared from the history, so a reload of /activity does not show it again
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveAttribute('data-state', 'null'),
     );
     expect(screen.getByTestId('location')).toHaveAttribute('data-path', '/activity');
-    expect(screen.getByRole('status')).toHaveTextContent('E-bike booked.');
+    expect(screen.getByText('E-bike booked.')).toHaveAttribute('role', 'status');
     const booking = await screen.findByTestId('booking-100');
     expect(booking).toHaveTextContent('E-bike at Residências');
     expect(within(booking).getByTestId('booking-status-100')).toHaveAttribute(
@@ -237,7 +237,7 @@ describe('Scenario: Start and end a trip', () => {
     await user.click(await screen.findByRole('button', { name: 'Unlock EB-001' }));
 
     expect(await screen.findByRole('heading', { name: 'My activity' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Trip started on EB-001.');
+    expect(screen.getByText('Trip started on EB-001.')).toHaveAttribute('role', 'status');
     const current = await screen.findByTestId('trip-1');
     expect(current).toHaveTextContent('EB-001 from Residências');
     expect(requests(backend.fetchMock, 'POST', '/api/trips')).toEqual([{ bikeCode: 'EB-001' }]);

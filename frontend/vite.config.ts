@@ -12,5 +12,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
     unstubGlobals: true,
+    // index.css is applied in the tests that import it (styles.test.ts checks what it styles)
+    css: { include: [/index\.css$/] },
   },
 });
