@@ -31,6 +31,7 @@ PDP-XX: <short title>
 ## Definition of done
 
 - [ ] Branch, commits and title include the Jira key
+- [ ] Assignee set to the author
 - [ ] All Gherkin scenarios of the story pass
 - [ ] Coverage on new code is at least 80% and the SonarCloud quality gate passed
 - [ ] CI is green (build, tests, and lint where it exists)
