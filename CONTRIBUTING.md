@@ -113,6 +113,21 @@ From `simulator/`:
 ./mvnw -B verify
 ```
 
+### Xray Test keys
+
+CI imports the feature files into Xray, which creates a Test for each new scenario. The Cucumber results are only
+linked to a Test when the scenario has its Test key tag (`@TEST_PDP-<n>`). After a new scenario was imported for the
+first time (its first push to `main`), add its key from the repository root and commit the change:
+
+```bash
+read -rs -p 'Xray client id: ' XRAY_CLIENT_ID; echo; read -rs -p 'Xray client secret: ' XRAY_CLIENT_SECRET; echo
+export XRAY_CLIENT_ID XRAY_CLIENT_SECRET    # typed, not saved in the shell history
+infra/xray/tag-features.sh --dry-run        # shows what would change
+infra/xray/tag-features.sh
+```
+
+The script only adds tags: it never removes a tag or changes a step.
+
 ## 7. Code style
 
 **Backend**
