@@ -81,6 +81,8 @@ jobs:
       # stories by the @PDP-<n> tags; 2) import cucumber.json into a new Test Execution of those Tests
       # only on push to main (not on PRs or Dependabot), also when the tests failed, if the report exists
       - name: Import Cucumber results into Xray
+        # an Xray failure shows as a warning on the run, but does not fail the backend job or block CD
+        continue-on-error: true
         if: >-
           always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
           && github.actor != 'dependabot[bot]' && env.XRAY_CONFIGURED == 'true'

@@ -4,20 +4,29 @@ Short rules for working on this repository. Agent-specific instructions are in `
 
 ## 1. Workflow
 
-We work directly from `main`. There is no `dev` branch.
+Story work goes to `dev`; `main` only receives releases from `dev`.
 
 1. Pick a story that meets the Definition of Ready (section 3) and move it to **In Progress**.
-2. Create a branch from an up-to-date `main`:
-```bash
-git checkout main && git pull
-git checkout -b PDP-<number>-<short-description>
-```
+2. Create a branch from an up-to-date `dev`:
+
+   ```bash
+   git checkout dev && git pull
+   git checkout -b PDP-<number>-<short-description>
+   ```
 
 3. Commit often on your branch. Before pushing, run the tests (see section 6).
-4. Open a pull request to `main` and fill in the template.
+4. Open a pull request to `dev`, with yourself as Assignee, and fill in the template:
+
+   ```bash
+   gh pr create --base dev --assignee @me
+   ```
+
 5. Ask a teammate and Copilot to review it.
 6. After the merge, delete the branch and move the Jira item to **Done** once the Definition of Done (section 4) is met.
-`main` is protected: nobody pushes to it directly.
+
+To release, open a pull request from `dev` to `main` titled `Release <iteration>`. Merging it into `main` deploys to the VM.
+`dev` and `main` are both protected: nobody pushes to them directly; every change needs a pull request with 1 approval and the required checks `backend`, `frontend` and `simulator` green.
+Every pull request has its author as Assignee.
 
 ## 2. Naming
 
@@ -27,7 +36,7 @@ git checkout -b PDP-<number>-<short-description>
 | Commit | `PDP-<number>: <what changed>` | `PDP-19: reject non @ua.pt emails on registration` |
 | Pull request title | `PDP-<number>: <story title>` | `PDP-19: Register and log in with a @ua.pt email` |
 
-The Jira key must appear in all three, so the work shows up in Jira. Dependabot pull requests are the only exception.
+The Jira key must appear in all three, so the work shows up in Jira. The exceptions are Dependabot pull requests and release pull requests from `dev` to `main` (section 5).
 
 ## 3. Definition of Ready
 
@@ -61,17 +70,22 @@ A story can only be moved to **Done** when:
 
 ## 5. Merge policy
 
+This policy applies to pull requests into `dev` and into `main`.
+
 A pull request can only be merged when all required checks are green and:
 
-- [ ] the branch and the title include the Jira key;
+- [ ] the branch and the title include the Jira key (except release pull requests, see below);
 - [ ] the story meets the Definition of Done above;
 - [ ] at least one other team member approved it (the author does not count);
 - [ ] the AI review findings are listed in the PR as accepted or rejected.
-Checks that run in CI (one job each): `backend` (lint, build and tests with `./mvnw -B verify`, SonarCloud quality gate that fails below 80% coverage on new code), `simulator` (lint, build and tests) and `frontend` (lint, tests, build). Together with the check `SonarCloud Code Analysis`, all of them must be green to merge into `main` (PDP-45).
+Checks that run in CI (one job each): `backend` (lint, build and tests with `./mvnw -B verify`, SonarCloud quality gate that fails below 80% coverage on new code), `simulator` (lint, build and tests) and `frontend` (lint, tests, build). These three are the required checks on `dev` and `main`: all of them must be green to merge into `dev` or `main` (PDP-45). The SonarCloud quality gate runs inside the `backend` job, so coverage below 80% on new code fails `backend`.
 
 Java lint is Checkstyle with the rules in `backend/config/checkstyle.xml` (the simulator has an identical copy: change both together). Run it with `./mvnw checkstyle:check@checkstyle`; `./mvnw verify` runs it too. It checks imports, naming, braces, trailing whitespace, tabs and a line length of 140, in main and test code.
 
-Merge with **Squash and merge**, so each story becomes one commit on `main` with the PR title.
+Story pull requests into `dev` use **Squash and merge**, so each story becomes one commit on `dev` with the PR title.
+The release pull request from `dev` to `main` uses **Create a merge commit**, so `dev` and `main` do not diverge.
+
+Release pull requests from `dev` to `main` are an exception to the Jira key rule: their title is `Release <iteration>` and the description lists the stories included.
 
 Dependabot pull requests follow the same rules. Do not merge updates that change the Java version (for example, Temurin 25 or 26): the project uses Java 21.
 
@@ -98,6 +112,21 @@ From `simulator/`:
 ```bash
 ./mvnw -B verify
 ```
+
+### Xray Test keys
+
+CI imports the feature files into Xray, which creates a Test for each new scenario. The Cucumber results are only
+linked to a Test when the scenario has its Test key tag (`@TEST_PDP-<n>`). After a new scenario was imported for the
+first time (its first push to `main`), add its key from the repository root and commit the change:
+
+```bash
+read -rs -p 'Xray client id: ' XRAY_CLIENT_ID; echo; read -rs -p 'Xray client secret: ' XRAY_CLIENT_SECRET; echo
+export XRAY_CLIENT_ID XRAY_CLIENT_SECRET    # typed, not saved in the shell history
+infra/xray/tag-features.sh --dry-run        # shows what would change
+infra/xray/tag-features.sh
+```
+
+The script only adds tags: it never removes a tag or changes a step.
 
 ## 7. Code style
 

@@ -10,12 +10,14 @@ Feature: Unlock an e-bike and start a trip
     And the hub "Residências" exists
     And I am logged in as "tiago@ua.pt" with role "USER"
 
+  @TEST_PDP-108
   Scenario: Unlock an available e-bike without a booking
     Given the e-bike "EB-001" of type "E_BIKE" is at hub "Residências" with state "AVAILABLE" and battery 80%
     When I unlock the e-bike "EB-001"
     Then a trip starts at hub "Residências" at "2026-12-07 09:00"
     And the e-bike "EB-001" has state "IN_USE"
 
+  @TEST_PDP-110
   Scenario Outline: Only an available e-bike can be unlocked
     Given the e-bike "EB-001" of type "E_BIKE" is at hub "Residências" with state "<state>" and battery <battery>%
     When I unlock the e-bike "EB-001"
@@ -28,6 +30,7 @@ Feature: Unlock an e-bike and start a trip
       | MAINTENANCE | 90      | This e-bike is not available |
       | RETIRED     | 90      | This e-bike is not available |
 
+  @TEST_PDP-106
   Scenario: Unlock the e-bike assigned to my booking
     Given the e-bike "EB-001" of type "E_BIKE" is at hub "Residências" with state "AVAILABLE" and battery 80%
     And I have a booking for an e-bike of type "E_BIKE" at hub "Residências" from "2026-12-07 09:30" to "2026-12-07 10:30"
@@ -37,6 +40,7 @@ Feature: Unlock an e-bike and start a trip
     And my booking has status "PICKED_UP"
     And the e-bike "EB-001" has state "IN_USE"
 
+  @TEST_PDP-109
   Scenario: Another user cannot unlock an e-bike assigned to a booking
     Given the e-bike "EB-001" of type "E_BIKE" is at hub "Residências" with state "AVAILABLE" and battery 80%
     And "beatriz@ua.pt" has a booking for an e-bike of type "E_BIKE" at hub "Residências" from "2026-12-07 09:30" to "2026-12-07 10:30"
@@ -45,12 +49,14 @@ Feature: Unlock an e-bike and start a trip
     Then the unlock is rejected with the message "This e-bike is reserved"
     And the e-bike "EB-001" has state "RESERVED"
 
+  @TEST_PDP-111
   Scenario: A user with an active trip cannot unlock another e-bike
     Given I have an active trip on the e-bike "EB-001"
     And the e-bike "EB-002" of type "E_BIKE" is at hub "Residências" with state "AVAILABLE" and battery 80%
     When I unlock the e-bike "EB-002"
     Then the unlock is rejected with the message "You already have an active booking or trip"
 
+  @TEST_PDP-112
   Scenario: A user with a booking cannot unlock a different e-bike
     Given the e-bike "EB-001" of type "E_BIKE" is at hub "Residências" with state "AVAILABLE" and battery 80%
     And the e-bike "EB-002" of type "E_BIKE" is at hub "Residências" with state "AVAILABLE" and battery 80%
@@ -58,6 +64,7 @@ Feature: Unlock an e-bike and start a trip
     When I unlock the e-bike "EB-002"
     Then the unlock is rejected with the message "You already have an active booking or trip"
 
+  @TEST_PDP-107
   Scenario: Unknown e-bike
     When I unlock the e-bike "EB-999"
     Then the response status is 404
