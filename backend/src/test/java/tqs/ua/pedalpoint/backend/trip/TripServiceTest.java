@@ -3,12 +3,17 @@ package tqs.ua.pedalpoint.backend.trip;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -32,6 +37,8 @@ import tqs.ua.pedalpoint.backend.booking.BookingRepository;
 import tqs.ua.pedalpoint.backend.booking.BookingStatus;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.payment.ChargeService;
+import tqs.ua.pedalpoint.backend.payment.ChargeService.Overtime;
 import tqs.ua.pedalpoint.backend.rules.UsageRuleValues;
 import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
 
@@ -52,6 +59,8 @@ class TripServiceTest {
     @Mock
     private HubRepository hubRepository;
     @Mock
+    private ChargeService chargeService;
+    @Mock
     private UsageRulesService usageRules;
 
     private TripService service;
@@ -63,7 +72,10 @@ class TripServiceTest {
     @BeforeEach
     void setUp() {
         service = new TripService(tripRepository, bookingRepository, bikeRepository, hubRepository, usageRules,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                chargeService, Clock.fixed(NOW, ZoneOffset.UTC));
+        lenient().when(chargeService.holdDeposit(anyString(), any())).thenReturn(true);
+        lenient().when(chargeService.settle(anyString(), anyLong(), any(Duration.class)))
+                .thenReturn(new Overtime(0, new BigDecimal("0.00")));
         lenient().when(usageRules.current()).thenReturn(new UsageRuleValues(120, 7, 10, MIN_BATTERY, 1));
         lenient().when(usageRules.minBatteryToUse()).thenReturn(MIN_BATTERY);
         lenient().when(tripRepository.save(any(Trip.class))).thenAnswer(call -> call.getArgument(0));
@@ -172,6 +184,55 @@ class TripServiceTest {
         when(bikeRepository.findByCode("EB-999")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.start(TIAGO, "EB-999")).isInstanceOf(BikeNotFoundException.class);
+    }
+
+    // --- US-39: deposit ---
+
+    @Test
+    void unlockingHoldsTheDepositOfTheTrip() {
+        parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+        when(tripRepository.save(any(Trip.class))).thenAnswer(call -> {
+            Trip trip = call.getArgument(0);
+            ReflectionTestUtils.setField(trip, "id", 10L);
+            return trip;
+        });
+
+        service.start(TIAGO, "EB-001");
+
+        verify(chargeService).holdDeposit(TIAGO, 10L);
+    }
+
+    @Test
+    void aRefusedDepositRejectsTheUnlock() {
+        parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+        when(chargeService.holdDeposit(eq(TIAGO), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-001"))
+                .isInstanceOf(TripRejectedException.class).hasMessage("The deposit could not be held");
+    }
+
+    // --- US-12: overtime ---
+
+    @Test
+    void endingATripSettlesItsDurationAndRecordsTheOvertime() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, biblioteca);
+        when(chargeService.settle(TIAGO, 10L, Duration.ofMinutes(10)))
+                .thenReturn(new Overtime(3, new BigDecimal("0.30")));
+
+        TripDto ended = service.end(TIAGO, 10L);
+
+        assertThat(ended.overtimeMinutes()).isEqualTo(3);
+        assertThat(ended.overtimeCost()).isEqualByComparingTo("0.30");
+    }
+
+    @Test
+    void aTripThatDoesNotEndIsNotSettled() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        trip.getBike().recordTelemetry(60, null, "UNLOCKED", NOW, MIN_BATTERY);
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L)).isInstanceOf(TripRejectedException.class);
+        verify(chargeService, never()).settle(anyString(), anyLong(), any(Duration.class));
     }
 
     // --- US-07: end ---

@@ -26,6 +26,7 @@ import tqs.ua.pedalpoint.backend.bike.BikeState;
 import tqs.ua.pedalpoint.backend.bike.BikeType;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.payment.ChargeRepository;
 import tqs.ua.pedalpoint.backend.security.JwtTokenService;
 import tqs.ua.pedalpoint.backend.telemetry.TelemetryHandler;
 import tqs.ua.pedalpoint.backend.telemetry.TelemetryMessage;
@@ -54,19 +55,21 @@ class TripApiIT {
     private final HubRepository hubRepository;
     private final JwtTokenService tokens;
     private final TelemetryHandler telemetry;
+    private final ChargeRepository chargeRepository;
 
     private Hub start;
     private Hub small;
     private Hub near;
 
     TripApiIT(MockMvc mvc, TripRepository tripRepository, BikeRepository bikeRepository, HubRepository hubRepository,
-            JwtTokenService tokens, TelemetryHandler telemetry) {
+            JwtTokenService tokens, TelemetryHandler telemetry, ChargeRepository chargeRepository) {
         this.mvc = mvc;
         this.tripRepository = tripRepository;
         this.bikeRepository = bikeRepository;
         this.hubRepository = hubRepository;
         this.tokens = tokens;
         this.telemetry = telemetry;
+        this.chargeRepository = chargeRepository;
     }
 
     @BeforeEach
@@ -79,6 +82,8 @@ class TripApiIT {
 
     @AfterEach
     void cleanUp() {
+        // charges refer to trips
+        chargeRepository.deleteAll();
         tripRepository.deleteAll();
         bikeRepository.findAll().stream()
                 .filter(bike -> bike.getCode().startsWith("IT-"))
