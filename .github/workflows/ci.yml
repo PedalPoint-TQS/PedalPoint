@@ -81,6 +81,8 @@ jobs:
       # stories by the @PDP-<n> tags; 2) import cucumber.json into a new Test Execution of those Tests
       # only on push to main (not on PRs or Dependabot), also when the tests failed, if the report exists
       - name: Import Cucumber results into Xray
+        # an Xray failure shows as a warning on the run, but does not fail the backend job or block CD
+        continue-on-error: true
         if: >-
           always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
           && github.actor != 'dependabot[bot]' && env.XRAY_CONFIGURED == 'true'
@@ -144,3 +146,36 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  # PDP-56: scan the container images with Trivy. The images are built here (not pushed) and scanned for known
+  # vulnerabilities in the OS packages and in the libraries inside them. The job fails on a HIGH or CRITICAL
+  # vulnerability that has a fix; one without a fix cannot be acted on, so it is left out. Accepted exceptions go in
+  # .trivyignore, each with a reason. It is not one of the required checks of dev and main (backend, frontend,
+  # simulator), so a new CVE in a base image does not block unrelated pull requests; it still shows red on the PR.
+  image-scan:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, frontend, simulator]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./${{ matrix.image }}
+          load: true
+          push: false
+          tags: pedalpoint-${{ matrix.image }}:scan
+          cache-from: type=gha,scope=${{ matrix.image }}
+      # pinned to the commit of v0.36.0: a tag of this action can be moved
+      - name: Scan the image with Trivy
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: pedalpoint-${{ matrix.image }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+          format: table

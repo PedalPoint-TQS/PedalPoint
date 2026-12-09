@@ -24,7 +24,8 @@ import tqs.ua.pedalpoint.backend.bike.BikeState;
 
 /** Fleet management for operators; /api/operator/** needs the role OPERATOR or ADMIN (SecurityConfig). */
 @RestController
-@Tag(name = "Fleet (operator)", description = "List the fleet, register e-bikes and take them out of the fleet or bring them back")
+@Tag(name = "Fleet (operator)",
+        description = "List the fleet, register hubs and e-bikes, take e-bikes out of the fleet or bring them back")
 @SecurityRequirement(name = "bearerAuth")
 public class FleetController {
 
@@ -49,6 +50,24 @@ public class FleetController {
             @Parameter(description = "Only the e-bikes parked at this hub") @RequestParam(required = false) Long hubId,
             @Parameter(description = "Only the e-bikes in this state") @RequestParam(required = false) BikeState state) {
         return fleetService.findFleet(hubId, state);
+    }
+
+    /** US-16: registers a hub. */
+    @PostMapping("/api/operator/hubs")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Register a hub",
+            description = "Creates a hub with a unique name (case is ignored), a location and a capacity. It has no "
+                    + "e-bikes and is listed to users (GET /api/hubs) right away.")
+    @ApiResponse(responseCode = "201", description = "Hub registered")
+    @ApiResponse(responseCode = "400", description = "Blank or too long name, \"Invalid location\" (latitude outside "
+            + "-90 to 90 or longitude outside -180 to 180) or \"Capacity must be greater than 0\"",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "No valid token", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Not an operator or admin", content = @Content)
+    @ApiResponse(responseCode = "409", description = "\"Hub name already exists\"",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public FleetHubDto registerHub(@Valid @RequestBody RegisterHubRequest request) {
+        return fleetService.registerHub(request);
     }
 
     /** US-17: registers an e-bike at a hub. */
@@ -90,7 +109,8 @@ public class FleetController {
     @PostMapping("/api/operator/bikes/{id}/reactivate")
     @Operation(summary = "Reactivate a retired e-bike",
             description = "A RETIRED e-bike becomes AVAILABLE, or CHARGING when its battery is below the minimum "
-                    + "to use an e-bike. It needs a free dock at its hub.")
+                    + "to use an e-bike. It needs a free dock at its hub. "
+                    + "With an open maintenance ticket, it becomes MAINTENANCE until the ticket is closed.")
     @ApiResponse(responseCode = "200", description = "E-bike reactivated")
     @ApiResponse(responseCode = "401", description = "No valid token", content = @Content)
     @ApiResponse(responseCode = "403", description = "Not an operator or admin", content = @Content)
