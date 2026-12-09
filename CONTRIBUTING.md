@@ -80,6 +80,8 @@ A pull request can only be merged when all required checks are green and:
 - [ ] the AI review findings are listed in the PR as accepted or rejected.
 Checks that run in CI (one job each): `backend` (lint, build and tests with `./mvnw -B verify`, SonarCloud quality gate that fails below 80% coverage on new code), `simulator` (lint, build and tests) and `frontend` (lint, tests, build). These three are the required checks on `dev` and `main`: all of them must be green to merge into `dev` or `main` (PDP-45). The SonarCloud quality gate runs inside the `backend` job, so coverage below 80% on new code fails `backend`.
 
+Container images are scanned with Trivy in the `image-scan` job (PDP-56): it builds the backend, frontend and simulator images and fails on a HIGH or CRITICAL vulnerability that has a fix. It is not a required check, but a red `image-scan` must be fixed (update the base image or the package) or accepted in `.trivyignore` with the reason and a review date.
+
 Java lint is Checkstyle with the rules in `backend/config/checkstyle.xml` (the simulator has an identical copy: change both together). Run it with `./mvnw checkstyle:check@checkstyle`; `./mvnw verify` runs it too. It checks imports, naming, braces, trailing whitespace, tabs and a line length of 140, in main and test code.
 
 Story pull requests into `dev` use **Squash and merge**, so each story becomes one commit on `dev` with the PR title.
