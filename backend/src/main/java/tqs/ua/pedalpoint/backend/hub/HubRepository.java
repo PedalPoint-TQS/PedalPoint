@@ -16,6 +16,8 @@ public interface HubRepository extends JpaRepository<Hub, Long> {
 
     Optional<Hub> findByName(String name);
 
+    boolean existsByNameIgnoreCase(String name);
+
     /**
      * The hub, locked (SELECT ... FOR UPDATE) until the end of the transaction. Bookings at the same hub are made one
      * at a time, so two users cannot both take the last free e-bike (US-05, R5).
