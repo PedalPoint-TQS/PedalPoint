@@ -19,7 +19,7 @@ import jakarta.validation.Valid;
 
 /** Fleet management for operators; /api/operator/** needs the role OPERATOR or ADMIN (SecurityConfig). */
 @RestController
-@Tag(name = "Fleet (operator)", description = "Register e-bikes and take them out of the fleet or bring them back")
+@Tag(name = "Fleet (operator)", description = "Register hubs and e-bikes, take e-bikes out of the fleet or bring them back")
 @SecurityRequirement(name = "bearerAuth")
 public class FleetController {
 
@@ -27,6 +27,24 @@ public class FleetController {
 
     public FleetController(FleetService fleetService) {
         this.fleetService = fleetService;
+    }
+
+    /** US-16: registers a hub. */
+    @PostMapping("/api/operator/hubs")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Register a hub",
+            description = "Creates a hub with a unique name (case is ignored), a location and a capacity. It has no "
+                    + "e-bikes and is listed to users (GET /api/hubs) right away.")
+    @ApiResponse(responseCode = "201", description = "Hub registered")
+    @ApiResponse(responseCode = "400", description = "Blank or too long name, \"Invalid location\" (latitude outside "
+            + "-90 to 90 or longitude outside -180 to 180) or \"Capacity must be greater than 0\"",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "No valid token", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Not an operator or admin", content = @Content)
+    @ApiResponse(responseCode = "409", description = "\"Hub name already exists\"",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public FleetHubDto registerHub(@Valid @RequestBody RegisterHubRequest request) {
+        return fleetService.registerHub(request);
     }
 
     /** US-17: registers an e-bike at a hub. */
