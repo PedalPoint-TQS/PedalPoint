@@ -29,6 +29,8 @@ import tqs.ua.pedalpoint.backend.bike.HubNotFoundException;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
 import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
+import tqs.ua.pedalpoint.backend.ticket.TicketRepository;
+import tqs.ua.pedalpoint.backend.ticket.TicketStatus;
 
 /** Unit test of the fleet rules (US-17, US-18): no Spring context, no database. */
 @ExtendWith(MockitoExtension.class)
@@ -47,12 +49,15 @@ class FleetServiceTest {
     @Mock
     private UsageRulesService usageRules;
 
+    @Mock
+    private TicketRepository ticketRepository;
+
     private FleetService service;
     private Hub hub;
 
     @BeforeEach
     void setUp() {
-        service = new FleetService(bikeRepository, hubRepository, usageRules);
+        service = new FleetService(bikeRepository, hubRepository, usageRules, ticketRepository);
         hub = new Hub("Biblioteca", 3);
         ReflectionTestUtils.setField(hub, "id", HUB_ID);
     }
@@ -307,6 +312,20 @@ class FleetServiceTest {
 
         assertThat(back.state()).isEqualTo(expected);
         assertThat(bike.getState()).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "80", "19" })
+    void aReactivatedEBikeWithAnOpenTicketGoesBackToMaintenance(int battery) {
+        Bike bike = bikeInState(BikeState.RETIRED, battery);
+        when(bikeRepository.countByHubIdAndStateNot(HUB_ID, BikeState.RETIRED)).thenReturn(0L);
+        when(usageRules.minBatteryToUse()).thenReturn(MIN_BATTERY);
+        when(ticketRepository.existsByBikeIdAndStatus(BIKE_ID, TicketStatus.OPEN)).thenReturn(true);
+
+        FleetBikeDto back = service.reactivate(BIKE_ID);
+
+        assertThat(back.state()).isEqualTo(BikeState.MAINTENANCE);
+        assertThat(bike.getState()).isEqualTo(BikeState.MAINTENANCE);
     }
 
     @ParameterizedTest

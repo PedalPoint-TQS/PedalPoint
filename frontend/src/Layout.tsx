@@ -17,6 +17,14 @@ export function Layout() {
         <Link to="/hubs" className="app-title">
           PedalPoint
         </Link>
+        <nav aria-label="Main">
+          <Link to="/hubs" id="nav-hubs">
+            Hubs
+          </Link>{' '}
+          <Link to="/activity" id="nav-activity">
+            My activity
+          </Link>
+        </nav>
         <button type="button" id="logout-button" onClick={handleLogOut}>
           Log out
         </button>

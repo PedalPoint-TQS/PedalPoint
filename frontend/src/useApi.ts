@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from './api';
 import { useAuth } from './auth';
@@ -45,4 +45,27 @@ export function useApi<T>(call: (token: string | null) => Promise<T>, deps: unkn
 
   // an answer for older deps is not shown: until the new one arrives, the state is loading
   return settled?.key === key ? settled.result : { status: 'loading' };
+}
+
+/**
+ * For actions (book, unlock, cancel, end): returns a function that runs an API call with the
+ * current token. A 401 logs the user out, as in useApi; every error is rethrown for the page.
+ */
+export function useApiAction() {
+  const { token, logOut } = useAuth();
+  const navigate = useNavigate();
+  return useCallback(
+    async <T>(call: (token: string | null) => Promise<T>): Promise<T> => {
+      try {
+        return await call(token);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          logOut();
+          navigate('/login', { replace: true });
+        }
+        throw e;
+      }
+    },
+    [token, logOut, navigate],
+  );
 }
