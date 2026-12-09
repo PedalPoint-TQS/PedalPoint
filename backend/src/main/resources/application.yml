@@ -45,6 +45,10 @@ pedalpoint:
     scheduler:
       # every minute: expire bookings not picked up in time, assign e-bikes 10 minutes before the start (R6)
       enabled: true
+  # SLA deadlines of the maintenance tickets, counted from the opening (R18, US-25)
+  tickets:
+    critical-deadline: 24h
+    normal-deadline: 72h
   # First admin account, created at startup if it does not exist. Empty by default: no admin is created.
   admin:
     email: ${PEDALPOINT_ADMIN_EMAIL:}
