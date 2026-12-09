@@ -60,7 +60,10 @@ public class AvailableBikesSteps {
 
     @Given("the e-bike {string} of type {string} is at hub {string} with state {string} and battery {int}%")
     public void theEBikeIsAtHub(String code, String type, String hubName, String state, int battery) {
-        bikeRepository.save(new Bike(code, BikeType.valueOf(type), BikeState.valueOf(state), battery, hub(hubName)));
+        BikeState bikeState = BikeState.valueOf(state);
+        // an e-bike in use is not parked (V4 check): the hub is where it was taken from, not where it is
+        Hub hub = bikeState == BikeState.IN_USE ? null : hub(hubName);
+        bikeRepository.save(new Bike(code, BikeType.valueOf(type), bikeState, battery, hub));
     }
 
     @When("a user lists the e-bikes at hub {string}")
