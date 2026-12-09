@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -44,6 +45,8 @@ import tqs.ua.pedalpoint.backend.user.UserProfile;
 class FleetApiIT {
 
     private static final String PREFIX = "FL-";
+    /** Hubs registered by the tests of US-16 start with this, so that they can be removed afterwards. */
+    private static final String HUB_PREFIX = "Hub IT ";
 
     private final MockMvc mvc;
     private final BikeRepository bikeRepository;
@@ -71,6 +74,8 @@ class FleetApiIT {
         bikeRepository.findAll().stream().filter(bike -> bike.getCode().startsWith(PREFIX))
                 .forEach(bikeRepository::delete);
         hubRepository.deleteAll(java.util.List.of(hub, tiny));
+        hubRepository.findAll().stream().filter(registered -> registered.getName().startsWith(HUB_PREFIX))
+                .forEach(hubRepository::delete);
     }
 
     // --- security ---
@@ -81,6 +86,8 @@ class FleetApiIT {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/operator/bikes/1/retire")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/operator/bikes/1/reactivate")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/operator/hubs").contentType(MediaType.APPLICATION_JSON)
+                .content(hubBody("Hub IT 1", 40.63, -8.65, 6))).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -88,6 +95,8 @@ class FleetApiIT {
         Bike bike = bike("FL-1", BikeState.AVAILABLE, 80, hub);
 
         register(Role.USER, "FL-2", hub, 80).andExpect(status().isForbidden());
+        registerHub(Role.USER, "Hub IT forbidden", 40.63, -8.65, 6).andExpect(status().isForbidden());
+        assertThat(hubRepository.existsByNameIgnoreCase("Hub IT forbidden")).isFalse();
         asRole(Role.USER, "/api/operator/bikes/" + bike.getId() + "/retire").andExpect(status().isForbidden());
         asRole(Role.USER, "/api/operator/bikes/" + bike.getId() + "/reactivate").andExpect(status().isForbidden());
 
@@ -179,6 +188,95 @@ class FleetApiIT {
                 .andExpect(jsonPath("$.detail").exists());
     }
 
+    // --- register a hub (US-16) ---
+
+    @Test
+    void anOperatorRegistersAHubAndUsersSeeItWithNoEBikes() throws Exception {
+        long id = idOf(registerHub(Role.OPERATOR, "Hub IT Reitoria", 40.6303, -8.6574, 6)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Hub IT Reitoria"))
+                .andExpect(jsonPath("$.latitude").value(40.6303))
+                .andExpect(jsonPath("$.longitude").value(-8.6574))
+                .andExpect(jsonPath("$.capacity").value(6)));
+
+        // the public listings of US-04 show the new hub, with no e-bikes
+        mvc.perform(get("/api/hubs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'Hub IT Reitoria')].capacity").value(6));
+        mvc.perform(get("/api/hubs/{id}/bikes", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void aNewHubCanReceiveEBikesUpToItsCapacity() throws Exception {
+        long id = idOf(registerHub(Role.OPERATOR, "Hub IT dock", 40.6303, -8.6574, 1).andExpect(status().isCreated()));
+        Hub registered = hubRepository.findById(id).orElseThrow();
+
+        register(Role.OPERATOR, "FL-1", registered, 100).andExpect(status().isCreated());
+        register(Role.OPERATOR, "FL-2", registered, 100)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("This hub is full"));
+    }
+
+    @Test
+    void anAdminCanRegisterAHubToo() throws Exception {
+        registerHub(Role.ADMIN, "Hub IT admin", 40.6303, -8.6574, 2).andExpect(status().isCreated());
+    }
+
+    @Test
+    void aNameThatExistsIgnoringCaseIsRejectedAndTheFirstHubIsKept() throws Exception {
+        registerHub(Role.OPERATOR, "Hub IT Biblioteca", 40.632, -8.6595, 8).andExpect(status().isCreated());
+
+        registerHub(Role.OPERATOR, "hub it biblioteca", 40.64, -8.65, 4)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Hub name already exists"));
+        registerHub(Role.OPERATOR, "Hub IT Biblioteca", 40.64, -8.65, 4).andExpect(status().isConflict());
+
+        assertThat(hubRepository.findAll().stream()
+                .filter(registered -> registered.getName().equalsIgnoreCase("Hub IT Biblioteca")))
+                .singleElement().satisfies(kept -> assertThat(kept.getCapacity()).isEqualTo(8));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "0,40.63,-8.65,Capacity must be greater than 0",
+            "-2,40.63,-8.65,Capacity must be greater than 0",
+            "6,91,-8.65,Invalid location",
+            "6,-91,-8.65,Invalid location",
+            "6,40.63,181,Invalid location",
+            "6,40.63,-181,Invalid location" })
+    void anInvalidHubIsRejectedWithItsMessageAndNotSaved(int capacity, double latitude, double longitude,
+            String message) throws Exception {
+        registerHub(Role.OPERATOR, "Hub IT invalid", latitude, longitude, capacity)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(message));
+
+        assertThat(hubRepository.existsByNameIgnoreCase("Hub IT invalid")).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"latitude\":40.63,\"longitude\":-8.65,\"capacity\":6}",
+            "{\"name\":\"\",\"latitude\":40.63,\"longitude\":-8.65,\"capacity\":6}",
+            "{\"name\":\"   \",\"latitude\":40.63,\"longitude\":-8.65,\"capacity\":6}",
+            "{\"name\":\"Hub IT json\",\"latitude\":40.63,\"longitude\":-8.65}",
+            "{\"name\":\"Hub IT json\",\"longitude\":-8.65,\"capacity\":6}",
+            "{\"name\":\"Hub IT json\",\"latitude\":\"north\",\"longitude\":-8.65,\"capacity\":6}",
+            "not json" })
+    void aHubWithMissingOrMalformedDataIsRejectedWithA400(String json) throws Exception {
+        mvc.perform(post("/api/operator/hubs").header(HttpHeaders.AUTHORIZATION, bearer(Role.OPERATOR))
+                .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest());
+
+        assertThat(hubRepository.existsByNameIgnoreCase("Hub IT json")).isFalse();
+    }
+
+    @Test
+    void aNameLongerThanTheColumnIsRejectedWithA400() throws Exception {
+        registerHub(Role.OPERATOR, "Hub IT " + "x".repeat(100), 40.63, -8.65, 6).andExpect(status().isBadRequest());
+    }
+
     // --- retire and reactivate ---
 
     @Test
@@ -250,6 +348,11 @@ class FleetApiIT {
     void theApiDocsDescribeTheFleetEndpointsWithBearerAuthAndTheirErrors() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/operator/hubs'].post.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/api/operator/hubs'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/operator/hubs'].post.responses['400']").exists())
+                .andExpect(jsonPath("$.paths['/api/operator/hubs'].post.responses['403']").exists())
+                .andExpect(jsonPath("$.paths['/api/operator/hubs'].post.responses['409']").exists())
                 .andExpect(jsonPath("$.paths['/api/operator/bikes'].post.security[0].bearerAuth").exists())
                 .andExpect(jsonPath("$.paths['/api/operator/bikes'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/api/operator/bikes'].post.responses['400']").exists())
@@ -269,6 +372,17 @@ class FleetApiIT {
     private static String body(String code, Hub hub, int battery) {
         return "{\"code\":\"%s\",\"type\":\"E_BIKE\",\"hubId\":%d,\"batteryLevel\":%d}"
                 .formatted(code, hub.getId(), battery);
+    }
+
+    private static String hubBody(String name, double latitude, double longitude, int capacity) {
+        return "{\"name\":\"%s\",\"latitude\":%s,\"longitude\":%s,\"capacity\":%d}"
+                .formatted(name, latitude, longitude, capacity);
+    }
+
+    private ResultActions registerHub(Role role, String name, double latitude, double longitude, int capacity)
+            throws Exception {
+        return mvc.perform(post("/api/operator/hubs").header(HttpHeaders.AUTHORIZATION, bearer(role))
+                .contentType(MediaType.APPLICATION_JSON).content(hubBody(name, latitude, longitude, capacity)));
     }
 
     private ResultActions register(Role role, String code, Hub hub, int battery) throws Exception {

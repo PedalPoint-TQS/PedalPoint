@@ -14,10 +14,13 @@ import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
 import tqs.ua.pedalpoint.backend.ticket.TicketRepository;
 import tqs.ua.pedalpoint.backend.ticket.TicketStatus;
 
-/** The operator's work on the fleet: register e-bikes, retire them and bring them back (US-17, US-18). */
+/** The operator's work on the fleet: register hubs and e-bikes, retire e-bikes and bring them back (US-16 to US-18). */
 @Service
 public class FleetService {
 
+    static final String HUB_NAME_EXISTS = "Hub name already exists";
+    static final String INVALID_CAPACITY = "Capacity must be greater than 0";
+    static final String INVALID_LOCATION = "Invalid location";
     static final String CODE_EXISTS = "E-bike code already exists";
     static final String HUB_FULL = "This hub is full";
     static final String RESERVED = "This e-bike is reserved";
@@ -36,6 +39,33 @@ public class FleetService {
         this.hubRepository = hubRepository;
         this.usageRules = usageRules;
         this.ticketRepository = ticketRepository;
+    }
+
+    /**
+     * US-16 (R29): registers a hub. The name is unique ignoring case, the location is a valid latitude (-90 to 90)
+     * and longitude (-180 to 180) and the capacity is greater than zero, because a hub without docks cannot receive
+     * e-bikes (R9). The new hub has no e-bikes; it is listed to users right away.
+     */
+    @Transactional
+    public FleetHubDto registerHub(RegisterHubRequest request) {
+        Double latitude = request.latitude();
+        Double longitude = request.longitude();
+        if (!isBetween(latitude, -90, 90) || !isBetween(longitude, -180, 180)) {
+            throw new InvalidHubException(INVALID_LOCATION);
+        }
+        if (request.capacity() == null || request.capacity() <= 0) {
+            throw new InvalidHubException(INVALID_CAPACITY);
+        }
+        String name = request.name().trim();
+        if (hubRepository.existsByNameIgnoreCase(name)) {
+            throw new FleetRejectedException(HUB_NAME_EXISTS);
+        }
+        try {
+            return FleetHubDto.from(hubRepository.saveAndFlush(new Hub(name, request.capacity(), latitude, longitude)));
+        } catch (DataIntegrityViolationException e) {
+            // two operators registered the same name at the same time: the unique constraint decided
+            throw new FleetRejectedException(HUB_NAME_EXISTS);
+        }
     }
 
     /**
@@ -96,6 +126,11 @@ public class FleetService {
             bike.startMaintenance();
         }
         return FleetBikeDto.from(bike);
+    }
+
+    /** False for a missing value or one outside the range (NaN too, because every comparison with it is false). */
+    private static boolean isBetween(Double value, double min, double max) {
+        return value != null && value >= min && value <= max;
     }
 
     private Bike find(Long id) {

@@ -79,6 +79,103 @@ class FleetServiceTest {
         return bike;
     }
 
+    // --- register a hub (US-16) ---
+
+    private RegisterHubRequest hubRequest(String name, Double latitude, Double longitude, Integer capacity) {
+        return new RegisterHubRequest(name, latitude, longitude, capacity);
+    }
+
+    @Test
+    void registerHubSavesTheHubWithItsLocationAndCapacity() {
+        when(hubRepository.existsByNameIgnoreCase("Reitoria")).thenReturn(false);
+        when(hubRepository.saveAndFlush(any(Hub.class))).thenAnswer(call -> call.getArgument(0));
+
+        FleetHubDto created = service.registerHub(hubRequest("Reitoria", 40.6303, -8.6574, 6));
+
+        ArgumentCaptor<Hub> saved = ArgumentCaptor.forClass(Hub.class);
+        verify(hubRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("Reitoria");
+        assertThat(saved.getValue().getCapacity()).isEqualTo(6);
+        assertThat(saved.getValue().getLatitude()).isEqualTo(40.6303);
+        assertThat(saved.getValue().getLongitude()).isEqualTo(-8.6574);
+        assertThat(created.name()).isEqualTo("Reitoria");
+        assertThat(created.capacity()).isEqualTo(6);
+    }
+
+    @Test
+    void registerHubSavesTheNameWithoutSurroundingSpaces() {
+        when(hubRepository.existsByNameIgnoreCase("Reitoria")).thenReturn(false);
+        when(hubRepository.saveAndFlush(any(Hub.class))).thenAnswer(call -> call.getArgument(0));
+
+        service.registerHub(hubRequest("  Reitoria ", 40.6303, -8.6574, 6));
+
+        ArgumentCaptor<Hub> saved = ArgumentCaptor.forClass(Hub.class);
+        verify(hubRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("Reitoria");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "90,180", "-90,-180", "0,0", "40.6303,-8.6574" })
+    void registerHubAcceptsTheLimitsOfTheLocation(double latitude, double longitude) {
+        when(hubRepository.saveAndFlush(any(Hub.class))).thenAnswer(call -> call.getArgument(0));
+
+        FleetHubDto created = service.registerHub(hubRequest("Reitoria", latitude, longitude, 1));
+
+        assertThat(created.latitude()).isEqualTo(latitude);
+        assertThat(created.longitude()).isEqualTo(longitude);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "90.0001,0", "-90.0001,0", "0,180.0001", "0,-180.0001", "91,-8.6574", "40.6303,-181" })
+    void registerHubRejectsALocationOutsideTheRange(double latitude, double longitude) {
+        assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", latitude, longitude, 6)))
+                .isInstanceOf(InvalidHubException.class).hasMessage("Invalid location");
+        verify(hubRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void registerHubRejectsAMissingOrNotANumberLocation() {
+        assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", null, -8.6574, 6)))
+                .isInstanceOf(InvalidHubException.class).hasMessage("Invalid location");
+        assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", 40.6303, null, 6)))
+                .isInstanceOf(InvalidHubException.class).hasMessage("Invalid location");
+        assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", Double.NaN, -8.6574, 6)))
+                .isInstanceOf(InvalidHubException.class).hasMessage("Invalid location");
+        verify(hubRepository, never()).saveAndFlush(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "0", "-1", "-2" })
+    void registerHubRejectsACapacityThatIsNotGreaterThanZero(int capacity) {
+        assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", 40.6303, -8.6574, capacity)))
+                .isInstanceOf(InvalidHubException.class).hasMessage("Capacity must be greater than 0");
+        verify(hubRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void registerHubRejectsAMissingCapacity() {
+        assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", 40.6303, -8.6574, null)))
+                .isInstanceOf(InvalidHubException.class).hasMessage("Capacity must be greater than 0");
+    }
+
+    @Test
+    void registerHubRejectsANameThatAlreadyExistsIgnoringCase() {
+        when(hubRepository.existsByNameIgnoreCase("biblioteca")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.registerHub(hubRequest("biblioteca", 40.64, -8.65, 4)))
+                .isInstanceOf(FleetRejectedException.class).hasMessage("Hub name already exists");
+        verify(hubRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void registerHubTurnsAConcurrentDuplicateIntoTheSameRejection() {
+        when(hubRepository.existsByNameIgnoreCase("Reitoria")).thenReturn(false);
+        when(hubRepository.saveAndFlush(any(Hub.class))).thenThrow(new DataIntegrityViolationException("unique"));
+
+        assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", 40.6303, -8.6574, 6)))
+                .isInstanceOf(FleetRejectedException.class).hasMessage("Hub name already exists");
+    }
+
     // --- register (US-17) ---
 
     @ParameterizedTest
