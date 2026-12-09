@@ -24,7 +24,7 @@ All members are also developers.
 ## 3. Project bookmarks
 
 - Jira backlog:(https://pedalpoint.atlassian.net/jira/software/projects/PDP/boards/1/backlog)
-- API documentation: _(to add)_
+- API documentation (Swagger UI): http://deti-tqs-21.ua.pt/swagger-ui.html (UA network or VPN); the OpenAPI document is at `/v3/api-docs`. Log in with `POST /api/auth/login`, then press *Authorize* and paste the token to try the protected endpoints.
 - Static analysis dashboard (SonarCloud): https://sonarcloud.io/summary/new_code?id=irisslucas_PedalPoint
 - Observability dashboard: _(to add)_
 - Deployed application: http://deti-tqs-21.ua.pt (UA network or VPN)

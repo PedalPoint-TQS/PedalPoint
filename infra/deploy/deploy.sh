@@ -29,11 +29,14 @@ deploy() {
   compose up -d --remove-orphans
 }
 
-# the web UI answers and the API behind it returns the hubs (the backend has started and Flyway has run)
+# the web UI answers, the API behind it returns the hubs (the backend has started and Flyway has run) and the API
+# documentation is reachable through Nginx (PDP-54)
 smoke_test() {
   echo "==> Smoke test on port $PORT"
   curl -fsS --max-time 10 --retry 40 --retry-delay 3 --retry-connrefused "http://localhost:${PORT}/" > /dev/null &&
-    curl -fsS --max-time 10 --retry 40 --retry-delay 3 --retry-connrefused "http://localhost:${PORT}/api/hubs" > /dev/null
+    curl -fsS --max-time 10 --retry 40 --retry-delay 3 --retry-connrefused "http://localhost:${PORT}/api/hubs" > /dev/null &&
+    curl -fsS --max-time 10 "http://localhost:${PORT}/v3/api-docs" > /dev/null &&
+    curl -fsS --max-time 10 "http://localhost:${PORT}/swagger-ui/index.html" > /dev/null
 }
 
 if deploy "$TAG" && smoke_test; then
