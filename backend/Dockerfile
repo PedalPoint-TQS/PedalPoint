@@ -9,6 +9,8 @@ RUN mvn -B -q package -DskipTests
 
 # --- runtime stage ---
 FROM eclipse-temurin:21-jre
+# patched OS packages: the base image can be behind the security updates of Ubuntu (Trivy scan in CI, PDP-56)
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080
