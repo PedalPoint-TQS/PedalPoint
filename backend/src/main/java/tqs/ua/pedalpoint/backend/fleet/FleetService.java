@@ -1,5 +1,7 @@
 package tqs.ua.pedalpoint.backend.fleet;
 
+import java.util.List;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +68,15 @@ public class FleetService {
             // two operators registered the same name at the same time: the unique constraint decided
             throw new FleetRejectedException(HUB_NAME_EXISTS);
         }
+    }
+
+    /**
+     * The whole fleet for the operator page (PDP-51): every state, retired included, ordered by hub then code.
+     * {@code hubId} and {@code state} are optional filters (null: not applied).
+     */
+    @Transactional(readOnly = true)
+    public List<FleetBikeDto> findFleet(Long hubId, BikeState state) {
+        return bikeRepository.findFleet(hubId, state).stream().map(FleetBikeDto::from).toList();
     }
 
     /**

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -77,6 +78,51 @@ class FleetServiceTest {
         ReflectionTestUtils.setField(bike, "id", BIKE_ID);
         when(bikeRepository.findById(BIKE_ID)).thenReturn(Optional.of(bike));
         return bike;
+    }
+
+    // --- list the fleet (PDP-51) ---
+
+    @Test
+    void theFleetIsEveryEBikeTheRepositoryReturnsInItsOrderWithTheHub() {
+        Bike retired = new Bike("EB-102", BikeType.CARGO_E_BIKE, BikeState.RETIRED, 55, hub);
+        Bike available = new Bike("EB-101", BikeType.E_BIKE, BikeState.AVAILABLE, 90, hub);
+        when(bikeRepository.findFleet(null, null)).thenReturn(List.of(available, retired));
+
+        List<FleetBikeDto> fleet = service.findFleet(null, null);
+
+        assertThat(fleet).extracting(FleetBikeDto::code).containsExactly("EB-101", "EB-102");
+        assertThat(fleet.get(1).state()).isEqualTo(BikeState.RETIRED);
+        assertThat(fleet.get(1).type()).isEqualTo(BikeType.CARGO_E_BIKE);
+        assertThat(fleet.get(1).batteryLevel()).isEqualTo(55);
+        assertThat(fleet.get(1).hubId()).isEqualTo(HUB_ID);
+        assertThat(fleet.get(1).hub()).isEqualTo("Biblioteca");
+    }
+
+    @Test
+    void theHubAndStateFiltersArePassedToTheRepository() {
+        Bike charging = new Bike("EB-103", BikeType.E_BIKE, BikeState.CHARGING, 10, hub);
+        when(bikeRepository.findFleet(HUB_ID, BikeState.CHARGING)).thenReturn(List.of(charging));
+
+        assertThat(service.findFleet(HUB_ID, BikeState.CHARGING)).extracting(FleetBikeDto::code)
+                .containsExactly("EB-103");
+    }
+
+    @Test
+    void anEBikeInUseHasNoHub() {
+        Bike inUse = new Bike("EB-104", BikeType.E_BIKE, BikeState.IN_USE, 70, null);
+        when(bikeRepository.findFleet(null, BikeState.IN_USE)).thenReturn(List.of(inUse));
+
+        FleetBikeDto dto = service.findFleet(null, BikeState.IN_USE).getFirst();
+
+        assertThat(dto.hubId()).isNull();
+        assertThat(dto.hub()).isNull();
+    }
+
+    @Test
+    void anEmptyFleetIsAnEmptyList() {
+        when(bikeRepository.findFleet(HUB_ID, null)).thenReturn(List.of());
+
+        assertThat(service.findFleet(HUB_ID, null)).isEmpty();
     }
 
     // --- register a hub (US-16) ---
