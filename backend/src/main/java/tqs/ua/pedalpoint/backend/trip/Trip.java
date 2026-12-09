@@ -1,5 +1,6 @@
 package tqs.ua.pedalpoint.backend.trip;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -52,6 +53,14 @@ public class Trip {
     @Column(nullable = false, length = 20)
     private TripStatus status;
 
+    /** Minutes over the included time (US-12); null while the trip is active. */
+    @Column(name = "overtime_minutes")
+    private Integer overtimeMinutes;
+
+    /** Price of the overtime minutes (US-12); null while the trip is active. */
+    @Column(name = "overtime_cost", precision = 8, scale = 2)
+    private BigDecimal overtimeCost;
+
     protected Trip() {
         // for JPA
     }
@@ -68,6 +77,12 @@ public class Trip {
         this.endHub = hub;
         this.endedAt = at;
         this.status = TripStatus.ENDED;
+    }
+
+    /** The overtime of the ended trip (US-12, R12). */
+    public void recordOvertime(int minutes, BigDecimal cost) {
+        this.overtimeMinutes = minutes;
+        this.overtimeCost = cost;
     }
 
     public boolean belongsTo(String email) {
@@ -108,5 +123,13 @@ public class Trip {
 
     public TripStatus getStatus() {
         return status;
+    }
+
+    public Integer getOvertimeMinutes() {
+        return overtimeMinutes;
+    }
+
+    public BigDecimal getOvertimeCost() {
+        return overtimeCost;
     }
 }

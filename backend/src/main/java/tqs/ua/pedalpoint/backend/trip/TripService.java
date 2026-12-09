@@ -1,6 +1,7 @@
 package tqs.ua.pedalpoint.backend.trip;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.Optional;
 
@@ -15,6 +16,8 @@ import tqs.ua.pedalpoint.backend.booking.BookingRepository;
 import tqs.ua.pedalpoint.backend.booking.BookingStatus;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.payment.ChargeService;
+import tqs.ua.pedalpoint.backend.payment.ChargeService.Overtime;
 import tqs.ua.pedalpoint.backend.rules.UsageRuleValues;
 import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
 
@@ -29,28 +32,33 @@ public class TripService {
     static final String LOCK_AT_HUB = "Lock the e-bike at a hub to end the trip";
     static final String HUB_FULL = "This hub is full";
     static final String ALREADY_ENDED = "This trip has already ended";
+    static final String DEPOSIT_NOT_HELD = "The deposit could not be held";
 
     private final TripRepository tripRepository;
     private final BookingRepository bookingRepository;
     private final BikeRepository bikeRepository;
     private final HubRepository hubRepository;
     private final UsageRulesService usageRules;
+    private final ChargeService chargeService;
     private final Clock clock;
 
     public TripService(TripRepository tripRepository, BookingRepository bookingRepository,
-            BikeRepository bikeRepository, HubRepository hubRepository, UsageRulesService usageRules, Clock clock) {
+            BikeRepository bikeRepository, HubRepository hubRepository, UsageRulesService usageRules,
+            ChargeService chargeService, Clock clock) {
         this.tripRepository = tripRepository;
         this.bookingRepository = bookingRepository;
         this.bikeRepository = bikeRepository;
         this.hubRepository = hubRepository;
         this.usageRules = usageRules;
+        this.chargeService = chargeService;
         this.clock = clock;
     }
 
     /**
      * Unlocks an e-bike. The e-bike assigned to the user's own confirmed booking is unlocked and the booking is
      * PICKED_UP (US-05, R6). Otherwise (R1, R7) only an AVAILABLE e-bike at or above the minimum battery can be
-     * unlocked, and the user's confirmed bookings and active trips together must be below the limit.
+     * unlocked, and the user's confirmed bookings and active trips together must be below the limit. In both cases
+     * the deposit is held (US-39, R15); when the gateway refuses it, nothing changes and the unlock is rejected.
      */
     @Transactional
     public TripDto start(String userEmail, String bikeCode) {
@@ -71,6 +79,10 @@ public class TripService {
         Hub startHub = bike.getHub();
         bike.startTrip();
         Trip trip = tripRepository.save(new Trip(userEmail, bike, startHub, clock.instant()));
+        if (!chargeService.holdDeposit(userEmail, trip.getId())) {
+            // rolls back the trip, the e-bike and the booking; the refused deposit stays recorded
+            throw new TripRejectedException(DEPOSIT_NOT_HELD);
+        }
         return TripDto.from(trip);
     }
 
@@ -78,6 +90,7 @@ public class TripService {
      * Ends a trip when the last telemetry says the e-bike is locked at a hub with free docks (R9). Free docks:
      * capacity minus the e-bikes parked there that are not RETIRED. At a full hub the trip goes on and the nearest
      * hub with free docks is suggested. The e-bike is then AVAILABLE, or CHARGING below the minimum battery (R23).
+     * The minutes over the included time are charged and the deposit is released (US-12, US-39).
      */
     @Transactional
     public TripDto end(String userEmail, Long tripId) {
@@ -98,6 +111,9 @@ public class TripService {
         }
         bike.endTripAt(hub, usageRules.minBatteryToUse());
         trip.end(hub, clock.instant());
+        Overtime overtime = chargeService.settle(userEmail, trip.getId(),
+                Duration.between(trip.getStartedAt(), trip.getEndedAt()));
+        trip.recordOvertime(overtime.minutes(), overtime.cost());
         return TripDto.from(trip);
     }
 
