@@ -1,9 +1,12 @@
 package tqs.ua.pedalpoint.backend.trip;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -49,6 +52,17 @@ public class TripController {
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public TripDto start(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody StartTripRequest request) {
         return tripService.start(jwt.getSubject(), request.bikeCode());
+    }
+
+    /** The trips of the logged-in user (PDP-48, "My activity" in the web UI). */
+    @GetMapping("/api/trips")
+    @Operation(summary = "List my trips",
+            description = "Only the trips of the logged-in user: the active trip first, then the ended trips, "
+                    + "the most recently ended first.")
+    @ApiResponse(responseCode = "200", description = "The user's trips (can be empty)")
+    @ApiResponse(responseCode = "401", description = "No valid token", content = @Content)
+    public List<TripDto> findMine(@AuthenticationPrincipal Jwt jwt) {
+        return tripService.findMine(jwt.getSubject());
     }
 
     /** US-07: ends the trip when the e-bike is locked at a hub with free docks. */
