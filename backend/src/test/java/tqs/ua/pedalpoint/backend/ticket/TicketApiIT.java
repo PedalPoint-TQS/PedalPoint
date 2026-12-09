@@ -224,6 +224,37 @@ class TicketApiIT {
         assertThat(codes(list(null))).containsExactlyInAnyOrder("TK-1", "TK-2");
     }
 
+    // --- retire and reactivate (US-18) with an open ticket ---
+
+    @Test
+    void aRetiredEBikeWithAnOpenTicketIsReactivatedInMaintenance() throws Exception {
+        bike("TK-1", BikeState.AVAILABLE, 80);
+        long id = idOf(open("tk-rui@ua.pt", Role.OPERATOR, "TK-1"));
+        assign(id, SOFIA).andExpect(status().isOk());
+        long bikeId = bikeRepository.findByCode("TK-1").orElseThrow().getId();
+
+        fleet("retire", bikeId).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("RETIRED"));
+        fleet("reactivate", bikeId).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("MAINTENANCE"));
+        mvc.perform(get("/api/hubs/{id}/bikes", hub.getId())).andExpect(jsonPath("$").isEmpty());
+
+        close(id, SOFIA).andExpect(status().isOk());
+        assertThat(state("TK-1")).isEqualTo(BikeState.AVAILABLE);
+    }
+
+    @Test
+    void aTicketClosedWhileTheEBikeIsRetiredKeepsItRetired() throws Exception {
+        bike("TK-1", BikeState.AVAILABLE, 80);
+        long id = idOf(open("tk-rui@ua.pt", Role.OPERATOR, "TK-1"));
+        assign(id, SOFIA).andExpect(status().isOk());
+        long bikeId = bikeRepository.findByCode("TK-1").orElseThrow().getId();
+        fleet("retire", bikeId).andExpect(status().isOk());
+
+        close(id, SOFIA).andExpect(status().isOk());
+
+        assertThat(state("TK-1")).isEqualTo(BikeState.RETIRED);
+        fleet("reactivate", bikeId).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("AVAILABLE"));
+    }
+
     @Test
     void theEndpointsAreDocumentedInOpenApi() throws Exception {
         mvc.perform(get("/v3/api-docs"))
@@ -269,6 +300,11 @@ class TicketApiIT {
     private ResultActions close(long id, String technician) throws Exception {
         return mvc.perform(post("/api/technician/tickets/{id}/close", id)
                 .header(HttpHeaders.AUTHORIZATION, bearer(technician, Role.TECHNICIAN)));
+    }
+
+    private ResultActions fleet(String action, long bikeId) throws Exception {
+        return mvc.perform(post("/api/operator/bikes/{id}/" + action, bikeId)
+                .header(HttpHeaders.AUTHORIZATION, bearer("tk-rui@ua.pt", Role.OPERATOR)));
     }
 
     private String list(String status) throws Exception {

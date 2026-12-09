@@ -68,7 +68,8 @@ public class FleetController {
     @PostMapping("/api/operator/bikes/{id}/reactivate")
     @Operation(summary = "Reactivate a retired e-bike",
             description = "A RETIRED e-bike becomes AVAILABLE, or CHARGING when its battery is below the minimum "
-                    + "to use an e-bike. It needs a free dock at its hub.")
+                    + "to use an e-bike. It needs a free dock at its hub. "
+                    + "With an open maintenance ticket, it becomes MAINTENANCE until the ticket is closed.")
     @ApiResponse(responseCode = "200", description = "E-bike reactivated")
     @ApiResponse(responseCode = "401", description = "No valid token", content = @Content)
     @ApiResponse(responseCode = "403", description = "Not an operator or admin", content = @Content)
