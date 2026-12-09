@@ -1,9 +1,13 @@
 package tqs.ua.pedalpoint.backend.trip;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +30,7 @@ import tqs.ua.pedalpoint.backend.bike.BikeState;
 import tqs.ua.pedalpoint.backend.bike.BikeType;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.payment.ChargeRepository;
 import tqs.ua.pedalpoint.backend.security.JwtTokenService;
 import tqs.ua.pedalpoint.backend.telemetry.TelemetryHandler;
 import tqs.ua.pedalpoint.backend.telemetry.TelemetryMessage;
@@ -54,19 +59,21 @@ class TripApiIT {
     private final HubRepository hubRepository;
     private final JwtTokenService tokens;
     private final TelemetryHandler telemetry;
+    private final ChargeRepository chargeRepository;
 
     private Hub start;
     private Hub small;
     private Hub near;
 
     TripApiIT(MockMvc mvc, TripRepository tripRepository, BikeRepository bikeRepository, HubRepository hubRepository,
-            JwtTokenService tokens, TelemetryHandler telemetry) {
+            JwtTokenService tokens, TelemetryHandler telemetry, ChargeRepository chargeRepository) {
         this.mvc = mvc;
         this.tripRepository = tripRepository;
         this.bikeRepository = bikeRepository;
         this.hubRepository = hubRepository;
         this.tokens = tokens;
         this.telemetry = telemetry;
+        this.chargeRepository = chargeRepository;
     }
 
     @BeforeEach
@@ -79,6 +86,8 @@ class TripApiIT {
 
     @AfterEach
     void cleanUp() {
+        // charges refer to trips
+        chargeRepository.deleteAll();
         tripRepository.deleteAll();
         bikeRepository.findAll().stream()
                 .filter(bike -> bike.getCode().startsWith("IT-"))
@@ -170,6 +179,63 @@ class TripApiIT {
 
         end(TIAGO, tripId).andExpect(status().isForbidden());
         end(TIAGO, 999_999L).andExpect(status().isNotFound());
+    }
+
+    // --- PDP-48: GET /api/trips ---
+
+    @Test
+    void myTripsNeedAToken() throws Exception {
+        mvc.perform(get("/api/trips")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void myTripsListOnlyMineWithTheActiveTripFirstThenTheMostRecentlyEnded() throws Exception {
+        Instant now = Instant.parse("2026-12-07T12:00:00Z");
+        endedTrip(TIAGO, "IT-010", now.minusSeconds(7200), now.minusSeconds(6600));
+        endedTrip(TIAGO, "IT-011", now.minusSeconds(3600), now.minusSeconds(3000));
+        endedTrip(BEATRIZ, "IT-020", now.minusSeconds(1800), now.minusSeconds(1200));
+        startTrip(TIAGO, "IT-012");
+
+        mvc.perform(get("/api/trips").header(HttpHeaders.AUTHORIZATION, bearer(TIAGO)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[*].bikeCode", contains("IT-012", "IT-011", "IT-010")))
+                .andExpect(jsonPath("$[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$[0].endedAt").isEmpty())
+                .andExpect(jsonPath("$[1].status").value("ENDED"))
+                .andExpect(jsonPath("$[1].startHub").value("Trip IT start"))
+                .andExpect(jsonPath("$[1].endHub").value("Trip IT near"))
+                .andExpect(jsonPath("$[1].startedAt").value("2026-12-07T11:00:00Z"))
+                .andExpect(jsonPath("$[1].endedAt").value("2026-12-07T11:10:00Z"));
+    }
+
+    @Test
+    void aUserWithoutTripsGetsAnEmptyList() throws Exception {
+        endedTrip(BEATRIZ, "IT-020", Instant.parse("2026-12-07T09:00:00Z"), Instant.parse("2026-12-07T09:30:00Z"));
+
+        mvc.perform(get("/api/trips").header(HttpHeaders.AUTHORIZATION, bearer(TIAGO)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void myTripsAreLoadedWithTheirBikeAndHubsInOneQuery() {
+        endedTrip(TIAGO, "IT-010", Instant.parse("2026-12-07T09:00:00Z"), Instant.parse("2026-12-07T09:30:00Z"));
+
+        // outside a transaction the entities are detached: a lazy association not fetched by the query would throw
+        Trip trip = tripRepository.findByUserEmail(TIAGO).get(0);
+
+        assertThat(trip.getBike().getCode()).isEqualTo("IT-010");
+        assertThat(trip.getStartHub().getName()).isEqualTo("Trip IT start");
+        assertThat(trip.getEndHub().getName()).isEqualTo("Trip IT near");
+    }
+
+    /** An ended trip saved directly, from the start hub to the near hub, with fixed times. */
+    private void endedTrip(String email, String code, Instant startedAt, Instant endedAt) {
+        Bike bike = bikeRepository.save(new Bike(code, BikeType.E_BIKE, BikeState.AVAILABLE, 80, near));
+        Trip trip = new Trip(email, bike, start, startedAt);
+        trip.end(near, endedAt);
+        tripRepository.save(trip);
     }
 
     private long startTrip(String email, String code) throws Exception {
