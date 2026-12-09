@@ -19,7 +19,7 @@ PedalPoint: e-bike sharing for a university campus (fictional client Ria Nova Un
 - Run the stack: `docker compose up --build` (from the repository root)
 ## Code style
 - Constructor injection; no field `@Autowired`.
-- Schema is owned by Flyway (`src/main/resources/db/migration`, `V<n>__description.sql`); never rely on Hibernate DDL and never edit a migration already on `main`.
+- Schema is owned by Flyway (`src/main/resources/db/migration`, `V<n>__description.sql`); never rely on Hibernate DDL and never edit a migration already on `dev` or `main`.
 - Return DTOs (records) from controllers, never entities.
 - Business rules live in services, not in controllers.
 - Use external systems only through their interfaces (telemetry source, payment gateway); never call MQTT or Stripe from a service directly.
@@ -49,9 +49,9 @@ Follow the Definition of Ready and the Definition of Done in `CONTRIBUTING.md` (
 - Only `@ua.pt` email addresses can register.
 - Limits (battery thresholds, durations, prices) come from configuration, never hard-coded.
 ## Workflow
-- Work on one Jira story at a time. One branch per story, named with the Jira key: `PDP-<n>-short-description`; the key also goes in commit messages and the PR title.
+- Work on one Jira story at a time. One branch per story, created from an up-to-date `dev` and named with the Jira key: `PDP-<n>-short-description`; the key also goes in commit messages and the PR title.
 - When a story has Gherkin acceptance criteria, use them as the specification.
 - Keep changes limited to the story; do not refactor unrelated code.
-- Open a pull request using `.github/pull_request_template.md`; CI must be green.
+- Open a pull request to `dev` using `.github/pull_request_template.md`, with its author as Assignee (`gh pr create --base dev --assignee @me`); CI must be green.
 - Never commit secrets or personal data; use synthetic test data.
 - Do not push or merge unless a human asked for it.
