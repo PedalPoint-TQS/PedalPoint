@@ -1,0 +1,57 @@
+# Load test of the critical flow against the deployed environment (PDP-55). Only by hand: it books and unlocks real
+# e-bikes of the demo data, and it runs on the self-hosted runner of the VM, so it never runs for pull requests.
+# SLOs, thresholds and results: docs/load-testing.md.
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      vus:
+        description: Virtual users (one account load-NN@ua.pt each; the demo data has 50)
+        default: "50"
+      iterations:
+        description: Complete flows per virtual user (each waits for a simulator tick of up to 60 s to end the trip)
+        default: "3"
+
+# the load test and a deployment must not overlap: a deployment restarts the backend
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+jobs:
+  k6:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, pedalpoint-vm]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      K6_IMAGE: grafana/k6:2.4.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the demo data
+        run: |
+          curl -fsS --max-time 10 http://localhost/api/hubs | grep -q 'Campus de Santiago' \
+            || { echo "The demo data is not loaded (secret PEDALPOINT_DEMO_PASSWORD, PDP-53)"; exit 1; }
+      - name: k6
+        env:
+          LOAD_PASSWORD: ${{ secrets.PEDALPOINT_DEMO_PASSWORD }}
+          VUS: ${{ inputs.vus }}
+          ITERATIONS: ${{ inputs.iterations }}
+        run: |
+          mkdir -p k6-results
+          # the same host: the load does not cross the university network, so it measures the application
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v "$PWD/loadtest/k6:/scripts:ro" -v "$PWD/k6-results:/results" \
+            -e BASE_URL=http://localhost -e LOAD_PASSWORD -e VUS -e ITERATIONS \
+            -e SUMMARY_FILE=/results/summary.json \
+            "$K6_IMAGE" run /scripts/critical-flow.js | tee k6-results/summary.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## k6'; echo '```'; sed -n '/^PedalPoint load test/,/^$/p' k6-results/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: k6-results
+          path: k6-results

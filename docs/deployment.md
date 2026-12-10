@@ -90,7 +90,8 @@ deployment. Without the secret nothing is added.
 | Accounts | `demo-operator@ua.pt`, `demo-technician@ua.pt`, `demo-manager@ua.pt`, `demo-client@ua.pt` (one per role) and `load-01@ua.pt` to `load-50@ua.pt` (one per virtual user of the k6 test, PDP-55); all with the demo password |
 | History | 6 ended trips of `demo-client@ua.pt` between hubs, in the last 6 days |
 
-The added e-bikes are not in the simulator's fleet, so they receive no telemetry: battery and position stay as seeded.
+The added e-bikes are in the simulator's fleet only while `SIMULATOR_DEMO_FLEET` is on (the compose file turns it on with the demo data); otherwise they get no telemetry.
+The k6 load test (`docs/load-testing.md`) uses the accounts `load-NN@ua.pt`, and needs the simulator to report the added e-bikes to end its trips.
 To reset the data, remove the volume (`docker volume rm pedalpoint_db-data`; it deletes everything) and deploy again.
 
 ## First deployment and check

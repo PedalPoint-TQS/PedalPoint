@@ -32,8 +32,9 @@ import tqs.ua.pedalpoint.backend.user.UserProfile;
  * role, accounts for the load test and a short trip history. Everything is synthetic.
  * <p>
  * It only adds what is missing (by hub name, e-bike code and email) and never changes or deletes existing rows, so
- * running it at every startup is safe. The extra e-bikes are not in the simulator's fleet: they get no telemetry, so
- * their battery and position stay as seeded, which keeps the load test repeatable.
+ * running it at every startup is safe. The simulator reports the same e-bikes when it runs with
+ * {@code SIMULATOR_DEMO_FLEET=true} ({@code DefaultFleet.createWithDemoData}: keep the two in step); the trips of the
+ * load test (PDP-55) end with that telemetry.
  */
 @Service
 @EnableConfigurationProperties(DemoProperties.class)

@@ -15,15 +15,15 @@ class SimulatorConfigTest {
     void usesTheDefaultsWhenNothingIsSet() {
         SimulatorConfig config = SimulatorConfig.fromEnvironment(Map.of());
 
-        assertThat(config).isEqualTo(new SimulatorConfig("tcp://localhost:1883", 60, 1));
+        assertThat(config).isEqualTo(new SimulatorConfig("tcp://localhost:1883", 60, 1, false));
     }
 
     @Test
     void readsTheEnvironment() {
         SimulatorConfig config = SimulatorConfig.fromEnvironment(Map.of("MQTT_BROKER_URL", "tcp://mosquitto:1883",
-                "TICK_SECONDS", " 5 ", "CHARGE_PERCENT_PER_TICK", "2"));
+                "TICK_SECONDS", " 5 ", "CHARGE_PERCENT_PER_TICK", "2", "SIMULATOR_DEMO_FLEET", " true "));
 
-        assertThat(config).isEqualTo(new SimulatorConfig("tcp://mosquitto:1883", 5, 2));
+        assertThat(config).isEqualTo(new SimulatorConfig("tcp://mosquitto:1883", 5, 2, true));
     }
 
     @ParameterizedTest
