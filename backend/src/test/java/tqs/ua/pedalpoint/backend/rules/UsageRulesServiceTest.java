@@ -13,6 +13,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,6 +43,7 @@ class UsageRulesServiceTest {
         service = new UsageRulesService(repository, CONFIGURED, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
+    @Requirement("PDP-39")
     @Test
     void current_withoutSavedRules_returnsTheConfiguredValues() {
         when(repository.findById(UsageRules.ID)).thenReturn(Optional.empty());
@@ -48,6 +51,7 @@ class UsageRulesServiceTest {
         assertThat(service.current()).isEqualTo(new UsageRuleValues(120, 7, 10, 20, 1));
     }
 
+    @Requirement("PDP-39")
     @Test
     void current_withSavedRules_returnsTheSavedValues() {
         when(repository.findById(UsageRules.ID)).thenReturn(Optional.of(new UsageRules(NEW_RULES, NOW)));
@@ -56,6 +60,7 @@ class UsageRulesServiceTest {
         assertThat(service.minBatteryToUse()).isEqualTo(25);
     }
 
+    @Requirement("PDP-39")
     @Test
     void update_withoutSavedRules_savesTheNewRulesWithTheTimeOfTheChange() {
         when(repository.findById(UsageRules.ID)).thenReturn(Optional.empty());
@@ -69,6 +74,7 @@ class UsageRulesServiceTest {
         assertThat(result).isEqualTo(NEW_RULES);
     }
 
+    @Requirement("PDP-39")
     @Test
     void update_withSavedRules_replacesThem() {
         UsageRules saved = new UsageRules(new UsageRuleValues(120, 7, 10, 20, 1), Instant.parse("2026-11-01T00:00:00Z"));
@@ -92,6 +98,7 @@ class UsageRulesServiceTest {
                 Arguments.of(new UsageRuleValues(120, 7, 10, 20, 0), "maxActiveBookings must be greater than 0"));
     }
 
+    @Requirement("PDP-39")
     @ParameterizedTest
     @MethodSource("invalidRules")
     void update_withAnInvalidValue_isRejectedBeforeTouchingTheSavedRules(UsageRuleValues invalid, String message) {
@@ -108,6 +115,7 @@ class UsageRulesServiceTest {
                 new UsageRuleValues(1, 1, 1, 100, 1));
     }
 
+    @Requirement("PDP-39")
     @ParameterizedTest
     @MethodSource("limitValues")
     void update_withValuesAtTheLimits_isAccepted(UsageRuleValues atTheLimits) {
@@ -117,6 +125,7 @@ class UsageRulesServiceTest {
         verify(repository).save(any(UsageRules.class));
     }
 
+    @Requirement("PDP-39")
     @Test
     void constructor_withInvalidConfiguration_failsAtStartup() {
         UsageRulesProperties invalid = new UsageRulesProperties(120, 7, 10, 150, 1);

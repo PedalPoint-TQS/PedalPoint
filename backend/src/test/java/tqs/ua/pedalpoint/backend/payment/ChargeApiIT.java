@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,11 +92,13 @@ class ChargeApiIT {
         hubRepository.delete(hub);
     }
 
+    @Requirement("PDP-63")
     @Test
     void myChargesNeedAToken() throws Exception {
         mvc.perform(get("/api/me/charges")).andExpect(status().isUnauthorized());
     }
 
+    @Requirement("PDP-63")
     @Test
     void unlockingHoldsTheDepositAndEndingTheTripReleasesIt() throws Exception {
         bike("CH-001");
@@ -119,6 +123,7 @@ class ChargeApiIT {
                 .andExpect(jsonPath("$[0].releasedAt").isNotEmpty());
     }
 
+    @Requirement("PDP-63")
     @Test
     void aRefusedDepositLeavesTheEBikeParkedAndIsRecorded() throws Exception {
         bike("CH-001");
@@ -143,6 +148,7 @@ class ChargeApiIT {
         unlock(TIAGO, "CH-001").andExpect(status().isCreated());
     }
 
+    @Requirement("PDP-63")
     @Test
     void usersOnlySeeTheirOwnCharges() throws Exception {
         bike("CH-001");
@@ -156,6 +162,7 @@ class ChargeApiIT {
         assertThat(chargeRepository.findAll()).hasSize(2);
     }
 
+    @Requirement("PDP-63")
     @Test
     void theEndpointIsDocumentedInOpenApi() throws Exception {
         mvc.perform(get("/v3/api-docs"))

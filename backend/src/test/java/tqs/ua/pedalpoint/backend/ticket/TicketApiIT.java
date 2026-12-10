@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,6 +95,7 @@ class TicketApiIT {
 
     // --- security ---
 
+    @Requirement("PDP-62")
     @Test
     void everyTicketEndpointNeedsAToken() throws Exception {
         mvc.perform(post("/api/operator/tickets").contentType(MediaType.APPLICATION_JSON).content(body("TK-1")))
@@ -103,6 +106,7 @@ class TicketApiIT {
         mvc.perform(post("/api/technician/tickets/1/close")).andExpect(status().isUnauthorized());
     }
 
+    @Requirement("PDP-62")
     @Test
     void usersAndTechniciansCannotOpenTicketsAndUsersCannotSeeThem() throws Exception {
         bike("TK-1", BikeState.AVAILABLE, 80);
@@ -118,6 +122,7 @@ class TicketApiIT {
 
     // --- open ---
 
+    @Requirement("PDP-62")
     @Test
     void anOperatorOpensATicketAndTheEBikeLeavesTheListing() throws Exception {
         bike("TK-1", BikeState.AVAILABLE, 80);
@@ -138,6 +143,7 @@ class TicketApiIT {
                 .andExpect(jsonPath("$").isEmpty());
     }
 
+    @Requirement("PDP-62")
     @Test
     void anAdminCanOpenTicketsToo() throws Exception {
         bike("TK-1", BikeState.CHARGING, 5);
@@ -145,6 +151,7 @@ class TicketApiIT {
         open("tk-admin@ua.pt", Role.ADMIN, "TK-1").andExpect(status().isCreated());
     }
 
+    @Requirement("PDP-62")
     @Test
     void aTicketForAnEBikeInUseIsRejected() throws Exception {
         bike("TK-1", BikeState.IN_USE, 80);
@@ -155,6 +162,7 @@ class TicketApiIT {
         assertThat(state("TK-1")).isEqualTo(BikeState.IN_USE);
     }
 
+    @Requirement("PDP-62")
     @Test
     void anUnknownEBikeOrInvalidDataIsRejected() throws Exception {
         open("tk-rui@ua.pt", Role.OPERATOR, "TK-404").andExpect(status().isNotFound());
@@ -170,6 +178,7 @@ class TicketApiIT {
 
     // --- assign, list, close ---
 
+    @Requirement("PDP-62")
     @Test
     void theAssignedTechnicianSeesAndClosesTheTicket() throws Exception {
         bike("TK-1", BikeState.AVAILABLE, 80);
@@ -197,6 +206,7 @@ class TicketApiIT {
         assertThat(state("TK-1")).isEqualTo(BikeState.AVAILABLE);
     }
 
+    @Requirement("PDP-62")
     @Test
     void onlyTechniciansGetTickets() throws Exception {
         bike("TK-1", BikeState.AVAILABLE, 80);
@@ -210,6 +220,7 @@ class TicketApiIT {
         assign(id, "not-an-email").andExpect(status().isBadRequest());
     }
 
+    @Requirement("PDP-62")
     @Test
     void theOperatorListsTicketsByStatus() throws Exception {
         bike("TK-1", BikeState.AVAILABLE, 80);
@@ -226,6 +237,7 @@ class TicketApiIT {
 
     // --- retire and reactivate (US-18) with an open ticket ---
 
+    @Requirement("PDP-62")
     @Test
     void aRetiredEBikeWithAnOpenTicketIsReactivatedInMaintenance() throws Exception {
         bike("TK-1", BikeState.AVAILABLE, 80);
@@ -241,6 +253,7 @@ class TicketApiIT {
         assertThat(state("TK-1")).isEqualTo(BikeState.AVAILABLE);
     }
 
+    @Requirement("PDP-62")
     @Test
     void aTicketClosedWhileTheEBikeIsRetiredKeepsItRetired() throws Exception {
         bike("TK-1", BikeState.AVAILABLE, 80);
@@ -255,6 +268,7 @@ class TicketApiIT {
         fleet("reactivate", bikeId).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("AVAILABLE"));
     }
 
+    @Requirement("PDP-62")
     @Test
     void theEndpointsAreDocumentedInOpenApi() throws Exception {
         mvc.perform(get("/v3/api-docs"))

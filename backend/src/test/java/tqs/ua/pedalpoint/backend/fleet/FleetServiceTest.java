@@ -10,6 +10,8 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,6 +84,7 @@ class FleetServiceTest {
 
     // --- list the fleet (PDP-51) ---
 
+    @Requirement("PDP-51")
     @Test
     void theFleetIsEveryEBikeTheRepositoryReturnsInItsOrderWithTheHub() {
         Bike retired = new Bike("EB-102", BikeType.CARGO_E_BIKE, BikeState.RETIRED, 55, hub);
@@ -98,6 +101,7 @@ class FleetServiceTest {
         assertThat(fleet.get(1).hub()).isEqualTo("Biblioteca");
     }
 
+    @Requirement("PDP-51")
     @Test
     void theHubAndStateFiltersArePassedToTheRepository() {
         Bike charging = new Bike("EB-103", BikeType.E_BIKE, BikeState.CHARGING, 10, hub);
@@ -107,6 +111,7 @@ class FleetServiceTest {
                 .containsExactly("EB-103");
     }
 
+    @Requirement("PDP-51")
     @Test
     void anEBikeInUseHasNoHub() {
         Bike inUse = new Bike("EB-104", BikeType.E_BIKE, BikeState.IN_USE, 70, null);
@@ -118,6 +123,7 @@ class FleetServiceTest {
         assertThat(dto.hub()).isNull();
     }
 
+    @Requirement("PDP-51")
     @Test
     void anEmptyFleetIsAnEmptyList() {
         when(bikeRepository.findFleet(HUB_ID, null)).thenReturn(List.of());
@@ -131,6 +137,7 @@ class FleetServiceTest {
         return new RegisterHubRequest(name, latitude, longitude, capacity);
     }
 
+    @Requirement("PDP-57")
     @Test
     void registerHubSavesTheHubWithItsLocationAndCapacity() {
         when(hubRepository.existsByNameIgnoreCase("Reitoria")).thenReturn(false);
@@ -148,6 +155,7 @@ class FleetServiceTest {
         assertThat(created.capacity()).isEqualTo(6);
     }
 
+    @Requirement("PDP-57")
     @Test
     void registerHubSavesTheNameWithoutSurroundingSpaces() {
         when(hubRepository.existsByNameIgnoreCase("Reitoria")).thenReturn(false);
@@ -160,6 +168,7 @@ class FleetServiceTest {
         assertThat(saved.getValue().getName()).isEqualTo("Reitoria");
     }
 
+    @Requirement("PDP-57")
     @ParameterizedTest
     @CsvSource({ "90,180", "-90,-180", "0,0", "40.6303,-8.6574" })
     void registerHubAcceptsTheLimitsOfTheLocation(double latitude, double longitude) {
@@ -171,6 +180,7 @@ class FleetServiceTest {
         assertThat(created.longitude()).isEqualTo(longitude);
     }
 
+    @Requirement("PDP-57")
     @ParameterizedTest
     @CsvSource({ "90.0001,0", "-90.0001,0", "0,180.0001", "0,-180.0001", "91,-8.6574", "40.6303,-181" })
     void registerHubRejectsALocationOutsideTheRange(double latitude, double longitude) {
@@ -179,6 +189,7 @@ class FleetServiceTest {
         verify(hubRepository, never()).saveAndFlush(any());
     }
 
+    @Requirement("PDP-57")
     @Test
     void registerHubRejectsAMissingOrNotANumberLocation() {
         assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", null, -8.6574, 6)))
@@ -190,6 +201,7 @@ class FleetServiceTest {
         verify(hubRepository, never()).saveAndFlush(any());
     }
 
+    @Requirement("PDP-57")
     @ParameterizedTest
     @CsvSource({ "0", "-1", "-2" })
     void registerHubRejectsACapacityThatIsNotGreaterThanZero(int capacity) {
@@ -198,12 +210,14 @@ class FleetServiceTest {
         verify(hubRepository, never()).saveAndFlush(any());
     }
 
+    @Requirement("PDP-57")
     @Test
     void registerHubRejectsAMissingCapacity() {
         assertThatThrownBy(() -> service.registerHub(hubRequest("Reitoria", 40.6303, -8.6574, null)))
                 .isInstanceOf(InvalidHubException.class).hasMessage("Capacity must be greater than 0");
     }
 
+    @Requirement("PDP-57")
     @Test
     void registerHubRejectsANameThatAlreadyExistsIgnoringCase() {
         when(hubRepository.existsByNameIgnoreCase("biblioteca")).thenReturn(true);
@@ -213,6 +227,7 @@ class FleetServiceTest {
         verify(hubRepository, never()).saveAndFlush(any());
     }
 
+    @Requirement("PDP-57")
     @Test
     void registerHubTurnsAConcurrentDuplicateIntoTheSameRejection() {
         when(hubRepository.existsByNameIgnoreCase("Reitoria")).thenReturn(false);
@@ -224,6 +239,7 @@ class FleetServiceTest {
 
     // --- register (US-17) ---
 
+    @Requirement("PDP-46")
     @ParameterizedTest
     @CsvSource({ "0,CHARGING", "19,CHARGING", "20,AVAILABLE", "100,AVAILABLE" })
     void registerSetsTheStateFromTheBatteryAroundTheMinimum(int battery, BikeState expected) {
@@ -238,6 +254,7 @@ class FleetServiceTest {
         assertThat(created.hub()).isEqualTo("Biblioteca");
     }
 
+    @Requirement("PDP-46")
     @Test
     void registerSavesTheCodeWithoutSurroundingSpaces() {
         hubExistsWithParkedBikes(0);
@@ -251,6 +268,7 @@ class FleetServiceTest {
         assertThat(saved.getValue().getCode()).isEqualTo("EB-101");
     }
 
+    @Requirement("PDP-46")
     @Test
     void registerRejectsACodeThatAlreadyExists() {
         when(hubRepository.findById(HUB_ID)).thenReturn(Optional.of(hub));
@@ -261,6 +279,7 @@ class FleetServiceTest {
         verify(bikeRepository, never()).saveAndFlush(any());
     }
 
+    @Requirement("PDP-46")
     @Test
     void registerRejectsAFullHub() {
         hubExistsWithParkedBikes(3);
@@ -270,6 +289,7 @@ class FleetServiceTest {
         verify(bikeRepository, never()).saveAndFlush(any());
     }
 
+    @Requirement("PDP-46")
     @Test
     void registerAcceptsTheLastFreeDock() {
         hubExistsWithParkedBikes(2);
@@ -279,6 +299,7 @@ class FleetServiceTest {
         assertThat(service.register(request("EB-101", 80)).state()).isEqualTo(BikeState.AVAILABLE);
     }
 
+    @Requirement("PDP-46")
     @Test
     void registerRejectsAnUnknownHub() {
         when(hubRepository.findById(HUB_ID)).thenReturn(Optional.empty());
@@ -287,6 +308,7 @@ class FleetServiceTest {
         verify(bikeRepository, never()).saveAndFlush(any());
     }
 
+    @Requirement("PDP-46")
     @Test
     void registerReportsADuplicateCodeThatTheUniqueIndexCaught() {
         hubExistsWithParkedBikes(0);
@@ -299,6 +321,7 @@ class FleetServiceTest {
 
     // --- retire (US-18) ---
 
+    @Requirement("PDP-46")
     @ParameterizedTest
     @EnumSource(value = BikeState.class, names = { "AVAILABLE", "CHARGING", "MAINTENANCE" })
     void retireAcceptsTheStatesThatAreNotInTheService(BikeState state) {
@@ -312,6 +335,7 @@ class FleetServiceTest {
         assertThat(bike.getHub()).isSameAs(hub);
     }
 
+    @Requirement("PDP-46")
     @Test
     void retireRejectsAReservedBikeAndLeavesItReserved() {
         Bike bike = bikeInState(BikeState.RESERVED, 80);
@@ -321,6 +345,7 @@ class FleetServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.RESERVED);
     }
 
+    @Requirement("PDP-46")
     @Test
     void retireRejectsABikeInUseAndLeavesItInUse() {
         Bike bike = bikeInState(BikeState.IN_USE, 80);
@@ -330,6 +355,7 @@ class FleetServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.IN_USE);
     }
 
+    @Requirement("PDP-46")
     @Test
     void retireRejectsABikeThatIsAlreadyRetired() {
         bikeInState(BikeState.RETIRED, 80);
@@ -338,6 +364,7 @@ class FleetServiceTest {
                 .isInstanceOf(FleetRejectedException.class).hasMessage("This e-bike is already retired");
     }
 
+    @Requirement("PDP-46")
     @Test
     void retireRejectsAnUnknownBike() {
         when(bikeRepository.findById(BIKE_ID)).thenReturn(Optional.empty());
@@ -347,6 +374,7 @@ class FleetServiceTest {
 
     // --- reactivate (US-18) ---
 
+    @Requirement("PDP-46")
     @ParameterizedTest
     @CsvSource({ "80,AVAILABLE", "20,AVAILABLE", "19,CHARGING", "0,CHARGING" })
     void reactivateReturnsAvailableOrChargingAroundTheMinimumBattery(int battery, BikeState expected) {
@@ -360,6 +388,7 @@ class FleetServiceTest {
         assertThat(bike.getState()).isEqualTo(expected);
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest
     @CsvSource({ "80", "19" })
     void aReactivatedEBikeWithAnOpenTicketGoesBackToMaintenance(int battery) {
@@ -374,6 +403,7 @@ class FleetServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.MAINTENANCE);
     }
 
+    @Requirement("PDP-46")
     @ParameterizedTest
     @EnumSource(value = BikeState.class, mode = EnumSource.Mode.EXCLUDE, names = "RETIRED")
     void reactivateRejectsABikeThatIsNotRetired(BikeState state) {
@@ -384,6 +414,7 @@ class FleetServiceTest {
         assertThat(bike.getState()).isEqualTo(state);
     }
 
+    @Requirement("PDP-46")
     @Test
     void reactivateNeedsAFreeDockAtTheHub() {
         Bike bike = bikeInState(BikeState.RETIRED, 80);
@@ -394,6 +425,7 @@ class FleetServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.RETIRED);
     }
 
+    @Requirement("PDP-46")
     @Test
     void reactivateRejectsAnUnknownBike() {
         when(bikeRepository.findById(BIKE_ID)).thenReturn(Optional.empty());
