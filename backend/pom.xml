@@ -17,12 +17,7 @@
 		<java.version>21</java.version>
 		<springdoc.version>3.2.1</springdoc.version>
 		<cucumber.version>8.1.0</cucumber.version>
-		<!-- SonarCloud (PDP-28) -->
-		<sonar.organization>irisslucas</sonar.organization>
-		<sonar.projectKey>irisslucas_PedalPoint</sonar.projectKey>
-		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
-		<!-- coverage from unit tests (jacoco) and integration tests (jacoco-it) -->
-		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml,${project.build.directory}/site/jacoco-it/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+		<!-- SonarCloud settings: sonar-project.properties at the repository root (backend + frontend) -->
 		<paho.version>1.2.5</paho.version>
 		<checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
 		<checkstyle.version>12.3.1</checkstyle.version>

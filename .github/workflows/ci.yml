@@ -34,6 +34,8 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    # waits for the frontend coverage, which goes into the same SonarCloud analysis
+    needs: frontend
     defaults:
       run:
         working-directory: backend
@@ -62,11 +64,25 @@ jobs:
       # unit tests (surefire) + integration tests (failsafe, Testcontainers; Docker is available on ubuntu-latest)
       - name: Build and test
         run: ./mvnw -B verify
+      # SonarCloud analyses the backend and the frontend together (sonar-project.properties at the root);
+      # the frontend coverage (lcov.info) comes from the frontend job
+      - name: Download frontend coverage
+        if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+      # the Java analysis needs the dependency jars (sonar.java.libraries)
+      - name: Copy backend dependencies for SonarCloud
+        if: env.SONAR_TOKEN != ''
+        run: ./mvnw -B -q dependency:copy-dependencies -DincludeScope=test
       # fails the job when the quality gate fails, so the merge is blocked
       # skipped when the secret is not available (Dependabot and fork PRs)
       - name: SonarCloud analysis and quality gate
         if: env.SONAR_TOKEN != ''
-        run: ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
+        uses: SonarSource/sonarqube-scan-action@v8
+        with:
+          args: -Dsonar.qualitygate.wait=true
       - name: Upload test and coverage reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -141,9 +157,14 @@ jobs:
       # ESLint and Prettier
       - name: Lint
         run: npm run lint
-      # Vitest + React Testing Library (API mocked)
+      # Vitest + React Testing Library (API mocked), with coverage (lcov) for SonarCloud
       - name: Test
-        run: npm test
+        run: npm run test:coverage
+      - name: Upload coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/lcov.info
       - name: Build
         run: npm run build
 
