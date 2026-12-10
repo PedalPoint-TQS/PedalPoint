@@ -96,12 +96,13 @@ into `main`, on a push that changes the E2E tests and by hand (Actions > E2E > R
 
 ## Tests and checks
 
-CI (`.github/workflows/ci.yml`) runs three jobs on every push and pull request: `backend`, `simulator` and `frontend`. The backend job also sends the analysis to SonarCloud and fails if the quality gate fails. Locally, each part has its own command:
+CI (`.github/workflows/ci.yml`) runs three jobs on every push and pull request: `backend`, `simulator` and `frontend`. The backend job also sends the analysis of the backend and the frontend (with the coverage of both) to SonarCloud and fails if the quality gate fails; the settings are in `sonar-project.properties`. Locally, each part has its own command:
 
 ```
 cd backend   && ./mvnw verify    # unit + integration tests + Cucumber scenarios (needs Docker)
 cd simulator && ./mvnw verify    # unit tests + integration test against Mosquitto (needs Docker)
 cd frontend  && npm ci && npm run lint && npm test && npm run build
+cd frontend  && npm run test:coverage   # coverage report in frontend/coverage (lcov.info is sent to SonarCloud)
 ```
 
 The Gherkin scenarios live in `backend/src/test/resources/features`; after `./mvnw verify` the Cucumber report is in `backend/target/cucumber-reports/` (HTML, plus JSON for Xray).
