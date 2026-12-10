@@ -13,6 +13,8 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,6 +62,7 @@ class UserServiceTest {
 
     // --- register ---
 
+    @Requirement("PDP-19")
     @Test
     void register_uaEmail_createsUserWithRoleUserAndProfile() {
         saveReturnsArgument();
@@ -72,6 +75,7 @@ class UserServiceTest {
         assertThat(savedUser().getCreatedAt()).isNotNull();
     }
 
+    @Requirement("PDP-19")
     @ParameterizedTest
     @ValueSource(strings = {"ana@gmail.com", "ana@ua.pt.com", "ana@fakeua.pt", "ana@uapt", "@ua.pt", "ana ua.pt", "ana smith@ua.pt", ""})
     void register_emailOutsideUaDomain_isRejected(String email) {
@@ -83,6 +87,7 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
+    @Requirement("PDP-19")
     @Test
     void register_uppercaseAndWhitespace_areNormalized() {
         saveReturnsArgument();
@@ -94,6 +99,7 @@ class UserServiceTest {
         assertThat(savedUser().getEmail()).isEqualTo("ana@ua.pt");
     }
 
+    @Requirement("PDP-19")
     @Test
     void register_duplicateEmail_isRejected() {
         when(userRepository.existsByEmail("ana@ua.pt")).thenReturn(true);
@@ -105,6 +111,7 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
+    @Requirement("PDP-19")
     @Test
     void register_storesBcryptHashNotThePlainPassword() {
         saveReturnsArgument();
@@ -122,6 +129,7 @@ class UserServiceTest {
         return new AppUser("ana@ua.pt", passwordEncoder.encode(PASSWORD), Role.USER, UserProfile.STUDENT);
     }
 
+    @Requirement("PDP-19")
     @Test
     void login_correctCredentials_returnsToken() {
         AppUser user = existingUser();
@@ -132,6 +140,7 @@ class UserServiceTest {
         assertThat(userService.login(new LoginRequest(" Ana@UA.pt ", PASSWORD))).isEqualTo(token);
     }
 
+    @Requirement("PDP-19")
     @Test
     void login_wrongPassword_isRejected() {
         when(userRepository.findByEmail("ana@ua.pt")).thenReturn(Optional.of(existingUser()));
@@ -141,6 +150,7 @@ class UserServiceTest {
         verifyNoInteractions(tokenService);
     }
 
+    @Requirement("PDP-19")
     @Test
     void login_unknownEmail_isRejectedWithSameError() {
         when(userRepository.findByEmail("bruno@ua.pt")).thenReturn(Optional.empty());
@@ -154,6 +164,7 @@ class UserServiceTest {
 
     // --- admin: list users and change role (PDP-36) ---
 
+    @Requirement("PDP-36")
     @Test
     void listUsers_mapsAccountsToDtosOrderedByEmail() {
         when(userRepository.findAllByOrderByEmailAsc()).thenReturn(List.of(existingUser()));
@@ -164,6 +175,7 @@ class UserServiceTest {
                 tuple("ana@ua.pt", Role.USER));
     }
 
+    @Requirement("PDP-36")
     @Test
     void changeRole_existingUser_updatesTheRole() {
         AppUser user = existingUser();
@@ -175,6 +187,7 @@ class UserServiceTest {
         assertThat(user.getRole()).isEqualTo(Role.OPERATOR);
     }
 
+    @Requirement("PDP-36")
     @Test
     void changeRole_unknownUser_throwsUserNotFound() {
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
@@ -186,6 +199,7 @@ class UserServiceTest {
 
     // --- admin bootstrap (PDP-36) ---
 
+    @Requirement("PDP-36")
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   "})
@@ -194,6 +208,7 @@ class UserServiceTest {
         verifyNoMoreInteractions(userRepository);
     }
 
+    @Requirement("PDP-36")
     @Test
     void createAdminIfMissing_withOnlyOneCredential_failsFast() {
         assertThatThrownBy(() -> userService.createAdminIfMissing("admin@ua.pt", ""))
@@ -203,6 +218,7 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
+    @Requirement("PDP-36")
     @Test
     void createAdminIfMissing_createsAdminWithHashedPasswordAndNormalizedEmail() {
         saveReturnsArgument();
@@ -217,6 +233,7 @@ class UserServiceTest {
         assertThat(passwordEncoder.matches("Admin123!", admin.getPasswordHash())).isTrue();
     }
 
+    @Requirement("PDP-36")
     @Test
     void createAdminIfMissing_existingAdminAccount_isLeftUnchanged() {
         AppUser admin = new AppUser("admin@ua.pt", "old-hash", Role.ADMIN, UserProfile.STAFF);
@@ -227,6 +244,7 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
+    @Requirement("PDP-36")
     @ParameterizedTest
     @ValueSource(ints = {1, 7, 73, 100})
     void createAdminIfMissing_passwordOutsideRegistrationRule_failsFast(int length) {
@@ -240,6 +258,7 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
+    @Requirement("PDP-36")
     @ParameterizedTest
     @ValueSource(ints = {8, 72})
     void createAdminIfMissing_passwordAtTheLimits_isAccepted(int length) {
@@ -248,6 +267,7 @@ class UserServiceTest {
         assertThat(userService.createAdminIfMissing("admin@ua.pt", "a".repeat(length))).isTrue();
     }
 
+    @Requirement("PDP-36")
     @Test
     void createAdminIfMissing_emailOfANonAdminAccount_failsWithoutChangingIt() {
         AppUser ana = new AppUser("ana@ua.pt", "ana-hash", Role.USER, UserProfile.STUDENT);

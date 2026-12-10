@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +88,7 @@ class FleetApiIT {
 
     // --- security ---
 
+    @Requirement("PDP-46")
     @Test
     void everyFleetEndpointNeedsAToken() throws Exception {
         mvc.perform(post("/api/operator/bikes").contentType(MediaType.APPLICATION_JSON).content(body("FL-1", hub, 80)))
@@ -97,6 +100,7 @@ class FleetApiIT {
                 .content(hubBody("Hub IT 1", 40.63, -8.65, 6))).andExpect(status().isUnauthorized());
     }
 
+    @Requirement("PDP-46")
     @Test
     void aUserWithoutTheOperatorRoleGetsForbidden() throws Exception {
         Bike bike = bike("FL-1", BikeState.AVAILABLE, 80, hub);
@@ -114,6 +118,7 @@ class FleetApiIT {
 
     // --- list the fleet (PDP-51) ---
 
+    @Requirement("PDP-51")
     @Test
     void theFleetHasEveryStateOrderedByHubThenCodeWithInUseLast() throws Exception {
         // created out of order: the order comes from the query
@@ -139,6 +144,7 @@ class FleetApiIT {
         assertThat(inUseHub).containsExactly((Object) null);
     }
 
+    @Requirement("PDP-51")
     @Test
     void anAdminCanListTheFleetToo() throws Exception {
         bike("FL-1", BikeState.AVAILABLE, 90, hub);
@@ -147,6 +153,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$[0].code").value("FL-1"));
     }
 
+    @Requirement("PDP-51")
     @Test
     void theFleetCanBeFilteredByHubByStateOrBoth() throws Exception {
         bike("FL-1", BikeState.AVAILABLE, 90, hub);
@@ -170,6 +177,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$[0].code").value("FL-2"));
     }
 
+    @Requirement("PDP-51")
     @Test
     void anUnknownHubGivesAnEmptyListAndAnUnknownStateA400() throws Exception {
         fleet(Role.OPERATOR, "?hubId=999999").andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
@@ -178,6 +186,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$.detail").exists());
     }
 
+    @Requirement("PDP-51")
     @Test
     void aHubIdThatIsNotANumberIsA400ProblemResponse() throws Exception {
         fleet(Role.OPERATOR, "?hubId=abc").andExpect(status().isBadRequest())
@@ -185,6 +194,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$.detail").exists());
     }
 
+    @Requirement("PDP-51")
     @Test
     void theFleetIsLoadedWithItsHubsInOneQuery() {
         bike("FL-1", BikeState.AVAILABLE, 90, hub);
@@ -197,6 +207,7 @@ class FleetApiIT {
 
     // --- register ---
 
+    @Requirement("PDP-46")
     @Test
     void anOperatorRegistersAnEBikeAndUsersSeeItAtTheHub() throws Exception {
         register(Role.OPERATOR, "FL-1", hub, 100)
@@ -213,11 +224,13 @@ class FleetApiIT {
                 .andExpect(jsonPath("$[0].code").value("FL-1"));
     }
 
+    @Requirement("PDP-46")
     @Test
     void anAdminCanRegisterToo() throws Exception {
         register(Role.ADMIN, "FL-1", hub, 80).andExpect(status().isCreated());
     }
 
+    @Requirement("PDP-46")
     @Test
     void aLowBatteryEBikeIsChargingAndNotListed() throws Exception {
         register(Role.OPERATOR, "FL-1", hub, 19)
@@ -229,6 +242,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$").isEmpty());
     }
 
+    @Requirement("PDP-46")
     @Test
     void aCodeThatAlreadyExistsIsRejectedAndTheFirstEBikeIsKept() throws Exception {
         register(Role.OPERATOR, "FL-1", hub, 80).andExpect(status().isCreated());
@@ -240,6 +254,7 @@ class FleetApiIT {
         assertThat(bikeRepository.findByCode("FL-1").orElseThrow().getBatteryLevel()).isEqualTo(80);
     }
 
+    @Requirement("PDP-46")
     @Test
     void aFullHubIsRejectedAndARetiredEBikeFreesItsDock() throws Exception {
         long first = idOf(register(Role.OPERATOR, "FL-1", tiny, 80).andExpect(status().isCreated()));
@@ -252,6 +267,7 @@ class FleetApiIT {
         register(Role.OPERATOR, "FL-2", tiny, 80).andExpect(status().isCreated());
     }
 
+    @Requirement("PDP-46")
     @ParameterizedTest
     @ValueSource(strings = {
             "{\"code\":\"\",\"type\":\"E_BIKE\",\"hubId\":1,\"batteryLevel\":80}",
@@ -270,6 +286,7 @@ class FleetApiIT {
         assertThat(bikeRepository.findByCode("FL-1")).isEmpty();
     }
 
+    @Requirement("PDP-46")
     @Test
     void anUnknownHubIsA404() throws Exception {
         mvc.perform(post("/api/operator/bikes").header(HttpHeaders.AUTHORIZATION, bearer(Role.OPERATOR))
@@ -281,6 +298,7 @@ class FleetApiIT {
 
     // --- register a hub (US-16) ---
 
+    @Requirement("PDP-57")
     @Test
     void anOperatorRegistersAHubAndUsersSeeItWithNoEBikes() throws Exception {
         long id = idOf(registerHub(Role.OPERATOR, "Hub IT Reitoria", 40.6303, -8.6574, 6)
@@ -299,6 +317,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$").isEmpty());
     }
 
+    @Requirement("PDP-57")
     @Test
     void aNewHubCanReceiveEBikesUpToItsCapacity() throws Exception {
         long id = idOf(registerHub(Role.OPERATOR, "Hub IT dock", 40.6303, -8.6574, 1).andExpect(status().isCreated()));
@@ -310,11 +329,13 @@ class FleetApiIT {
                 .andExpect(jsonPath("$.detail").value("This hub is full"));
     }
 
+    @Requirement("PDP-57")
     @Test
     void anAdminCanRegisterAHubToo() throws Exception {
         registerHub(Role.ADMIN, "Hub IT admin", 40.6303, -8.6574, 2).andExpect(status().isCreated());
     }
 
+    @Requirement("PDP-57")
     @Test
     void aNameThatExistsIgnoringCaseIsRejectedAndTheFirstHubIsKept() throws Exception {
         registerHub(Role.OPERATOR, "Hub IT Biblioteca", 40.632, -8.6595, 8).andExpect(status().isCreated());
@@ -329,6 +350,7 @@ class FleetApiIT {
                 .singleElement().satisfies(kept -> assertThat(kept.getCapacity()).isEqualTo(8));
     }
 
+    @Requirement("PDP-57")
     @ParameterizedTest
     @CsvSource({
             "0,40.63,-8.65,Capacity must be greater than 0",
@@ -346,6 +368,7 @@ class FleetApiIT {
         assertThat(hubRepository.existsByNameIgnoreCase("Hub IT invalid")).isFalse();
     }
 
+    @Requirement("PDP-57")
     @ParameterizedTest
     @ValueSource(strings = {
             "{\"latitude\":40.63,\"longitude\":-8.65,\"capacity\":6}",
@@ -363,6 +386,7 @@ class FleetApiIT {
         assertThat(hubRepository.existsByNameIgnoreCase("Hub IT json")).isFalse();
     }
 
+    @Requirement("PDP-57")
     @Test
     void aNameLongerThanTheColumnIsRejectedWithA400() throws Exception {
         registerHub(Role.OPERATOR, "Hub IT " + "x".repeat(100), 40.63, -8.65, 6).andExpect(status().isBadRequest());
@@ -370,6 +394,7 @@ class FleetApiIT {
 
     // --- retire and reactivate ---
 
+    @Requirement("PDP-46")
     @Test
     void retiringRemovesTheEBikeFromTheListingAndReactivatingBringsItBack() throws Exception {
         Bike bike = bike("FL-1", BikeState.AVAILABLE, 80, hub);
@@ -385,6 +410,7 @@ class FleetApiIT {
         mvc.perform(get("/api/hubs/{id}/bikes", hub.getId())).andExpect(jsonPath("$[0].code").value("FL-1"));
     }
 
+    @Requirement("PDP-46")
     @Test
     void aRetiredEBikeWithALowBatteryComesBackCharging() throws Exception {
         Bike bike = bike("FL-1", BikeState.RETIRED, 15, hub);
@@ -394,6 +420,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$.state").value("CHARGING"));
     }
 
+    @Requirement("PDP-46")
     @ParameterizedTest
     @ValueSource(strings = { "RESERVED", "IN_USE" })
     void aReservedOrUsedEBikeCannotBeRetired(String state) throws Exception {
@@ -408,6 +435,7 @@ class FleetApiIT {
         assertThat(bikeRepository.findByCode("FL-1").orElseThrow().getState()).isEqualTo(bikeState);
     }
 
+    @Requirement("PDP-46")
     @Test
     void onlyARetiredEBikeCanBeReactivated() throws Exception {
         Bike bike = bike("FL-1", BikeState.AVAILABLE, 80, hub);
@@ -417,6 +445,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$.detail").value("Only a retired e-bike can be reactivated"));
     }
 
+    @Requirement("PDP-46")
     @Test
     void aRetiredEBikeCannotBeReactivatedAtAFullHub() throws Exception {
         bike("FL-1", BikeState.AVAILABLE, 80, tiny);
@@ -427,6 +456,7 @@ class FleetApiIT {
                 .andExpect(jsonPath("$.detail").value("This hub is full"));
     }
 
+    @Requirement("PDP-46")
     @Test
     void anUnknownEBikeIsA404() throws Exception {
         asRole(Role.OPERATOR, "/api/operator/bikes/999999/retire").andExpect(status().isNotFound());
@@ -435,6 +465,7 @@ class FleetApiIT {
 
     // --- documentation ---
 
+    @Requirement("PDP-46")
     @Test
     void theApiDocsDescribeTheFleetEndpointsWithBearerAuthAndTheirErrors() throws Exception {
         mvc.perform(get("/v3/api-docs"))
