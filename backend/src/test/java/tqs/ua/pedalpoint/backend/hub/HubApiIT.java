@@ -4,6 +4,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +27,7 @@ class HubApiIT {
     @Autowired
     private MockMvc mvc;
 
+    @Requirement("PDP-20")
     @Test
     void getHubs_returnsSeededHubsOrderedByName() throws Exception {
         mvc.perform(get("/api/hubs"))
@@ -34,6 +37,7 @@ class HubApiIT {
                 .andExpect(jsonPath("$[2].name").value("Residências"));
     }
 
+    @Requirement("PDP-20")
     @Test
     void healthEndpoint_isUp() throws Exception {
         mvc.perform(get("/actuator/health"))

@@ -88,4 +88,4 @@ cd frontend  && npm ci && npm run lint && npm test && npm run build
 ```
 
 The Gherkin scenarios live in `backend/src/test/resources/features`; after `./mvnw verify` the Cucumber report is in `backend/target/cucumber-reports/` (HTML, plus JSON for Xray).
-On every push to `main`, CI imports the feature files into Xray (creating or updating the Tests, linked to the stories by the `@PDP-<n>` tags) and then the Cucumber results as a new Test Execution in project PDP.
+On every push to `main`, CI imports the feature files into Xray (creating or updating the Tests, linked to the stories by the `@PDP-<n>` tags) and then the Cucumber results as a new Test Execution in project PDP, together with the results of the unit and integration tests linked to their stories by `@Requirement` (JUnit XML in `backend/target/xray-reports/`).
