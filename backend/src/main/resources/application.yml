@@ -45,6 +45,12 @@ pedalpoint:
     scheduler:
       # every minute: expire bookings not picked up in time, assign e-bikes 10 minutes before the start (R6)
       enabled: true
+  # Representative data for a shared environment (PDP-53): off by default, the deployment turns it on.
+  # The password is shared by the demo accounts (demo-*@ua.pt) and the load-test accounts (load-NN@ua.pt).
+  demo:
+    enabled: ${PEDALPOINT_DEMO_ENABLED:false}
+    password: ${PEDALPOINT_DEMO_PASSWORD:}
+    load-users: 50
   # First admin account, created at startup if it does not exist. Empty by default: no admin is created.
   admin:
     email: ${PEDALPOINT_ADMIN_EMAIL:}
