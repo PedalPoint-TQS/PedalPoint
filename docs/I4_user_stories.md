@@ -55,17 +55,17 @@ As the university manager, I want tickets past their deadline to be marked, so t
 
 US-25, US-26 and US-27 are one Jira story (PDP-62), with one feature per US. Out of scope in I4 (epic 6): automatic tickets from telemetry faults and batteries that do not charge (R2, R3, US-24), problems reported by users (US-23) and damage that keeps the deposit (R15).
 
-## US-39 — Pay and get back the deposit (PDP-63)
+## US-39 — Hold and release the deposit (PDP-63)
 
-As a student without a pass, I want to pay a deposit when I unlock an e-bike and get it back when I end the trip, so that the operator is covered while I have the e-bike and I pay nothing for a trip without damage.
+As an end user, I want the deposit to be held when I start a trip and released when I end it, so that I know what I pay.
 
-This story did not exist: section 7 of the specification asked for a deposit story in epic 3. It gets the next free number, US-39.
+This story did not exist: section 7 of the specification asked for a deposit story in epic 3. It gets the next free number, US-39. The wording follows the Jira story of PDP-63 (decided on 9/12): the deposit is held on the card and released, not charged and refunded.
 
-- The deposit (initial value 20.00 EUR, from configuration) is charged when the e-bike is unlocked, with or without a booking (R15, pay-per-use).
-- If the deposit payment fails, the e-bike is not unlocked (409, "Deposit payment failed"), it stays AVAILABLE (or RESERVED for its booking) and the failed payment is recorded.
-- When the trip ends, the deposit is refunded in full. While the trip is active, nothing is refunded.
-- Payments go through the `PaymentGateway` interface (NFR4). In I4 the only adapter is `SimulatedPaymentAdapter`: it confirms every payment, and the tests can make it decline the next one. The Stripe adapter (R17) comes later without changing the services.
-- `GET /api/payments` returns only the payments of the logged-in user (NFR3), with type, amount, status and date, most recent first.
+- The deposit (initial value 20.00 EUR, from configuration) is held when the e-bike is unlocked, with or without a booking (R15, pay-per-use). The charge is DEPOSIT with status HELD.
+- If the gateway refuses the deposit, the e-bike is not unlocked (409, "The deposit could not be held"), it stays AVAILABLE (or RESERVED for its booking) and the refused deposit is recorded (status FAILED).
+- When the trip ends, the deposit is released (status RELEASED). While the trip is active, it stays held.
+- Payments go through the `PaymentGateway` interface (NFR4): `hold`, `release` and `charge`. In I4 the only adapter is `SimulatedPaymentAdapter`: it approves every payment, and the tests can make it refuse the next one. The Stripe adapter (R17) comes later without changing the services.
+- `GET /api/me/charges` returns only the charges of the logged-in user (NFR3), with type, amount, status, trip and dates, most recent first.
 
 ## US-12 — Pay for the minutes over the included time (PDP-63)
 
@@ -73,9 +73,9 @@ As a student, I want each trip to include 45 minutes and to pay only for the ext
 
 - Each trip includes 45 minutes; each extra minute costs 0.10 EUR (R12; both values from configuration).
 - There are no passes in I4, so this applies to every trip. When passes exist, trips without a pass become pay-per-use (R13, unlock fee plus price per minute).
-- Overtime = whole minutes of the trip minus the included minutes, never below zero. Examples: 30 min and 45 min, no charge; 46 min, 0.10 EUR; 70 min, 2.50 EUR; 120 min, 7.50 EUR.
-- The overtime is charged when the trip ends (payment type OVERTIME). A trip without overtime creates no payment.
-- If the overtime payment fails, the trip still ends and the failed payment is recorded.
+- Overtime = whole minutes of the trip minus the included minutes, never below zero. Examples: 30 min and 45 min, no charge; 46 min, 0.10 EUR; 55 min, 10 minutes and 1.00 EUR (the example of the Jira story); 70 min, 2.50 EUR; 120 min, 7.50 EUR.
+- The overtime is charged when the trip ends (charge type OVERTIME, status CHARGED, with its minutes). A trip without overtime creates no charge.
+- If the gateway refuses the overtime, the trip still ends and the refused charge is recorded (status FAILED).
 - The trip response includes `overtimeMinutes` and `overtimeCost`.
 
 US-39 and US-12 are one Jira story (PDP-63), with one feature per US.

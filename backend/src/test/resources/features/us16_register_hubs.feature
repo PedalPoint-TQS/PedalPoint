@@ -1,4 +1,4 @@
-@epic-4 @US-16 @PDP-57 @wip
+@epic-4 @US-16 @PDP-57
 Feature: Register hubs
   As an operator
   I want to register hubs with a location and a capacity

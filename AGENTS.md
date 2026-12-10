@@ -31,6 +31,7 @@ PedalPoint: e-bike sharing for a university campus (fictional client Ria Nova Un
 - A feature tagged `@wip` has no step definitions yet and is excluded from the run; remove the tag when the steps are implemented.
 - A feature covers one story only: a scenario that tests the behaviour of another story goes in that story's feature.
 - Every new business rule gets unit tests, including the error cases.
+- Every JUnit test method gets `@Requirement("PDP-<n>")` with the Jira key of the story it tests (Xray, see `CONTRIBUTING.md`).
 - Tests must be able to fail on a plausible bug; do not add tests that only restate the implementation.
 - Never delete or weaken a failing test to make the build pass. Report it instead.
 ## Definition of done
@@ -44,7 +45,7 @@ Follow the Definition of Ready and the Definition of Done in `CONTRIBUTING.md` (
 - A trip ends only with the e-bike locked at a hub with free space (capacity minus the e-bikes parked there that are not `RETIRED`).
 - Bookings are for a hub, a bike type and a period (start and end); an e-bike is assigned 10 minutes before the start.
 - Maintenance tickets (I4): an open ticket keeps the e-bike `MAINTENANCE`; closing the last one returns it to `AVAILABLE`, or `CHARGING` below the minimum battery. The SLA deadline (24 h critical, 72 h normal) comes from configuration.
-- Payments (I4) go through `PaymentGateway`; the only adapter is `SimulatedPaymentAdapter`. Deposit charged at unlock and refunded at the end of the trip; overtime charged above the included minutes per trip.
+- Payments (I4) go through `PaymentGateway`; the only adapter is `SimulatedPaymentAdapter`. Deposit held at unlock and released at the end of the trip; overtime charged above the included minutes per trip. A user sees their charges at `GET /api/me/charges`.
 - Role prefixes (`SecurityConfig`): `/api/admin/**` ADMIN; `/api/operator/**` OPERATOR or ADMIN; `/api/technician/**` TECHNICIAN, OPERATOR or ADMIN; `/api/client/**` CLIENT_MANAGER or ADMIN. Everything else except the public routes needs a token.
 - Only `@ua.pt` email addresses can register.
 - Limits (battery thresholds, durations, prices) come from configuration, never hard-coded.

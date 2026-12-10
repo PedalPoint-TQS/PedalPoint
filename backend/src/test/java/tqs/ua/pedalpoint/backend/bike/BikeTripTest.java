@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 
 import tqs.ua.pedalpoint.backend.hub.Hub;
@@ -17,6 +19,7 @@ class BikeTripTest {
     private final Hub residencias = new Hub("Residências", 20);
     private final Hub biblioteca = new Hub("Biblioteca", 15);
 
+    @Requirement("PDP-38")
     @Test
     void duringATripTheReportedHubAndLockAreKeptButTheBikeIsNotParked() {
         Bike bike = inUse();
@@ -28,6 +31,7 @@ class BikeTripTest {
         assertThat(bike.isLockedAtHub()).isTrue();
     }
 
+    @Requirement("PDP-38")
     @Test
     void notLockedAtAHubWhenUnlockedOrOutsideAHub() {
         Bike unlocked = inUse();
@@ -39,6 +43,7 @@ class BikeTripTest {
         assertThat(outside.isLockedAtHub()).isFalse();
     }
 
+    @Requirement("PDP-38")
     @Test
     void startingATripForgetsTheLastReportedPosition() {
         Bike bike = new Bike("EB-001", BikeType.E_BIKE, BikeState.AVAILABLE, 80, residencias);
@@ -51,6 +56,7 @@ class BikeTripTest {
         assertThat(bike.isLockedAtHub()).isFalse();
     }
 
+    @Requirement("PDP-38")
     @Test
     void endingATripParksTheBikeAvailableOrCharging() {
         Bike charged = inUse();

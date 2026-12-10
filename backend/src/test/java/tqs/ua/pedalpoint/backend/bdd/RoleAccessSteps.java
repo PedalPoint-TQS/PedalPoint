@@ -67,7 +67,11 @@ public class RoleAccessSteps {
 
     @Given("an account exists for {string} with role {string}")
     public void anAccountExistsWithRole(String email, String role) {
-        userRepository.save(new AppUser(email, passwordEncoder.encode(PASSWORD), Role.valueOf(role), UserProfile.STUDENT));
+        // a scenario may log in with an account its Background already created: keep it and set the role
+        AppUser user = userRepository.findByEmail(email).orElseGet(
+                () -> new AppUser(email, passwordEncoder.encode(PASSWORD), Role.valueOf(role), UserProfile.STUDENT));
+        user.changeRole(Role.valueOf(role));
+        userRepository.save(user);
     }
 
     // --- When ---

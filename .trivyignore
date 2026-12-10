@@ -1,0 +1,3 @@
+# Vulnerabilities accepted on purpose, read by the image-scan job in CI (PDP-56).
+# One CVE per line, always with the reason and a date to review it, for example:
+#   CVE-2025-00000   # not reachable: the vulnerable function is never called; review by 2026-12-31

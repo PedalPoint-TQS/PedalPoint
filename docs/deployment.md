@@ -23,7 +23,7 @@ merge to main -> CI (lint, build, tests, quality gate) -> CD: publish -> images 
 | Host | `deti-tqs-21.ua.pt` (reachable from the university network or through its VPN) |
 | Resources | 2 CPUs, 3.7 GB RAM, 56 GB free disk, Ubuntu 24.04 |
 | Stack memory limits | db 256 MB, mosquitto 32 MB, backend 640 MB (heap 384 MB), simulator 128 MB, frontend 32 MB |
-| Published port | 80 (web UI); the API is reached through Nginx at `/api`. The database and the broker are not published. |
+| Published port | 80 (web UI); the API is reached through Nginx at `/api`, and its documentation at `/swagger-ui.html` (Swagger UI) and `/v3/api-docs` (OpenAPI). The database and the broker are not published. |
 
 ## One-time setup
 
@@ -99,6 +99,7 @@ To reset the data, remove the volume (`docker volume rm pedalpoint_db-data`; it 
 1. *Actions -> CD -> Run workflow* on `main`, or merge a pull request.
 2. Wait for the `deploy` job to finish. It ends with `Deployment of <sha> succeeded`.
 3. From the university network: open `http://deti-tqs-21.ua.pt/`, or `curl http://deti-tqs-21.ua.pt/api/hubs`.
+4. The API documentation: open `http://deti-tqs-21.ua.pt/swagger-ui.html`. The page and `/v3/api-docs` are public (the protected endpoints still need a token: log in with `POST /api/auth/login`, press *Authorize* and paste it). The smoke test of every deployment checks both.
 
 ## Operations
 
