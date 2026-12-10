@@ -16,6 +16,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -71,6 +73,7 @@ class BookingServiceTest {
 
     // --- create: the period (R4) ---
 
+    @Requirement("PDP-41")
     @ParameterizedTest
     @CsvSource({
             "08:30, 09:30, The booking must start in the future",
@@ -85,6 +88,7 @@ class BookingServiceTest {
         verify(bookingRepository, never()).save(any());
     }
 
+    @Requirement("PDP-41")
     @Test
     void aBookingCanStartExactlySevenDaysAheadButNotLater() {
         bikes(bike("EB-001", BikeState.AVAILABLE, 80));
@@ -97,6 +101,7 @@ class BookingServiceTest {
                 .hasMessage("Bookings can be made up to 7 days ahead");
     }
 
+    @Requirement("PDP-41")
     @Test
     void aBookingCanLastExactlyTheMaximumTripDuration() {
         bikes(bike("EB-001", BikeState.AVAILABLE, 80));
@@ -105,6 +110,7 @@ class BookingServiceTest {
                 .isEqualTo(BookingStatus.CONFIRMED);
     }
 
+    @Requirement("PDP-41")
     @Test
     void theLimitsComeFromTheUsageRulesInForce() {
         when(usageRules.current()).thenReturn(new UsageRuleValues(90, 1, 10, MIN_BATTERY, 1));
@@ -118,6 +124,7 @@ class BookingServiceTest {
 
     // --- create: one active booking or trip (R7) ---
 
+    @Requirement("PDP-41")
     @Test
     void aUserWithAConfirmedBookingCannotBookAgain() {
         when(bookingRepository.countByUserEmailAndStatus(TIAGO, BookingStatus.CONFIRMED)).thenReturn(1L);
@@ -127,6 +134,7 @@ class BookingServiceTest {
                 .hasMessage("You already have an active booking or trip");
     }
 
+    @Requirement("PDP-41")
     @Test
     void aUserWithAnActiveTripCannotBook() {
         when(tripRepository.countByUserEmailAndStatus(TIAGO, TripStatus.ACTIVE)).thenReturn(1L);
@@ -137,6 +145,7 @@ class BookingServiceTest {
 
     // --- create: enough e-bikes for the overlapping bookings (R5) ---
 
+    @Requirement("PDP-41")
     @Test
     void aBookingIsAcceptedWhileThereAreMoreUsableBikesThanOverlappingBookings() {
         bikes(bike("EB-001", BikeState.AVAILABLE, 80), bike("EB-002", BikeState.AVAILABLE, 80));
@@ -148,6 +157,7 @@ class BookingServiceTest {
         assertThat(booking.assignedBike()).isNull();
     }
 
+    @Requirement("PDP-41")
     @Test
     void aBookingIsRejectedWhenTheOverlappingBookingsTakeAllTheBikes() {
         bikes(bike("EB-001", BikeState.AVAILABLE, 80), bike("EB-002", BikeState.AVAILABLE, 80));
@@ -158,6 +168,7 @@ class BookingServiceTest {
                 .hasMessage("No e-bikes of this type are free at this hub for this period");
     }
 
+    @Requirement("PDP-41")
     @ParameterizedTest
     @CsvSource({ "5, true", "4, false" })
     void aChargingBikeCountsIfItReachesTheMinimumByTheStart(int battery, boolean accepted) {
@@ -173,6 +184,7 @@ class BookingServiceTest {
         }
     }
 
+    @Requirement("PDP-41")
     @Test
     void theHubIsLockedBeforeCountingSoConcurrentBookingsAreMadeOneAtATime() {
         bikes(bike("EB-001", BikeState.AVAILABLE, 80));
@@ -183,6 +195,7 @@ class BookingServiceTest {
         verify(hubRepository, never()).findById(any());
     }
 
+    @Requirement("PDP-41")
     @Test
     void anUnknownHubIsNotFound() {
         when(hubRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
@@ -191,6 +204,7 @@ class BookingServiceTest {
         assertThatThrownBy(() -> service.create(TIAGO, request)).isInstanceOf(HubNotFoundException.class);
     }
 
+    @Requirement("PDP-41")
     @Test
     void aBookingStartingWithinTenMinutesGetsABikeRightAway() {
         Bike bike = bike("EB-001", BikeState.AVAILABLE, 80);
@@ -205,6 +219,7 @@ class BookingServiceTest {
 
     // --- processDue: assignment 10 minutes before the start and expiry (R6) ---
 
+    @Requirement("PDP-41")
     @Test
     void theMostChargedAvailableBikeIsAssignedAndReserved() {
         Booking booking = confirmed(at("09:10"));
@@ -219,6 +234,7 @@ class BookingServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.RESERVED);
     }
 
+    @Requirement("PDP-41")
     @Test
     void aBookingStaysWithoutABikeWhileNoneIsAvailable() {
         Booking booking = confirmed(at("09:10"));
@@ -231,6 +247,7 @@ class BookingServiceTest {
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
     }
 
+    @Requirement("PDP-41")
     @Test
     void aBookingNotPickedUpWithinTheGracePeriodExpiresAndFreesItsBike() {
         // now 09:00, grace 10 minutes: bookings that started before 08:50 expire
@@ -248,6 +265,7 @@ class BookingServiceTest {
 
     // --- cancel ---
 
+    @Requirement("PDP-41")
     @Test
     void cancellingAConfirmedBookingFreesTheAssignedBike() {
         Booking booking = confirmed(at("10:00"));
@@ -259,6 +277,7 @@ class BookingServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.AVAILABLE);
     }
 
+    @Requirement("PDP-41")
     @Test
     void onlyTheOwnerCanCancel() {
         when(bookingRepository.findById(7L)).thenReturn(Optional.of(confirmed(at("10:00"))));
@@ -266,6 +285,7 @@ class BookingServiceTest {
         assertThatThrownBy(() -> service.cancel("beatriz@ua.pt", 7L)).isInstanceOf(NotYourBookingException.class);
     }
 
+    @Requirement("PDP-41")
     @Test
     void aBookingThatIsNoLongerConfirmedCannotBeCancelled() {
         Booking booking = confirmed(at("10:00"));

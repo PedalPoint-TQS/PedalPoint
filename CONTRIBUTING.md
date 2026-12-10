@@ -78,7 +78,9 @@ A pull request can only be merged when all required checks are green and:
 - [ ] the story meets the Definition of Done above;
 - [ ] at least one other team member approved it (the author does not count);
 - [ ] the AI review findings are listed in the PR as accepted or rejected.
-Checks that run in CI (one job each): `backend` (lint, build and tests with `./mvnw -B verify`, SonarCloud quality gate that fails below 80% coverage on new code), `simulator` (lint, build and tests) and `frontend` (lint, tests, build). These three are the required checks on `dev` and `main`: all of them must be green to merge into `dev` or `main` (PDP-45). The SonarCloud quality gate runs inside the `backend` job, so coverage below 80% on new code fails `backend`.
+Checks that run in CI (one job each): `backend` (lint, build and tests with `./mvnw -B verify`, SonarCloud quality gate that fails below 80% coverage on new code), `simulator` (lint, build and tests) and `frontend` (lint, tests, build). These three are the required checks on `dev` and `main`: all of them must be green to merge into `dev` or `main` (PDP-45). The SonarCloud quality gate runs inside the `backend` job and covers the backend and the frontend (the frontend job sends its coverage to it), so coverage below 80% on new code of either fails `backend`.
+
+Container images are scanned with Trivy in the `image-scan` job (PDP-56): it builds the backend, frontend and simulator images and fails on a HIGH or CRITICAL vulnerability that has a fix. It is not a required check, but a red `image-scan` must be fixed (update the base image or the package) or accepted in `.trivyignore` with the reason and a review date.
 
 Java lint is Checkstyle with the rules in `backend/config/checkstyle.xml` (the simulator has an identical copy: change both together). Run it with `./mvnw checkstyle:check@checkstyle`; `./mvnw verify` runs it too. It checks imports, naming, braces, trailing whitespace, tabs and a line length of 140, in main and test code.
 
@@ -127,6 +129,20 @@ infra/xray/tag-features.sh
 ```
 
 The script only adds tags: it never removes a tag or changes a step.
+
+### Xray: unit and integration tests
+
+Every JUnit test (`*Test`, `*IT`) is linked to the story it tests with `@Requirement` (xray-junit-extensions, PDP-58):
+
+```java
+@Requirement("PDP-41")
+@Test
+void aUserWithAConfirmedBookingCannotBookAgain() { ... }
+```
+
+Only annotated tests go into the report (`backend/target/xray-reports/`). On every push to `main`, CI adds it to the
+Test Execution of the Cucumber results: each test becomes a Generic Test on its first import, linked to its story,
+with the result of the run. A test without `@Requirement` is left out of Xray.
 
 ## 7. Code style
 

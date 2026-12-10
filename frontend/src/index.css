@@ -51,3 +51,25 @@ button {
 .bike-list {
   padding-left: 1.25rem;
 }
+/* operator page only (PDP-51): the other pages keep their look */
+.fleet-page select {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}
+.fleet-page fieldset {
+  display: grid;
+  gap: 0.5rem;
+}
+.fleet-page table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.fleet-page caption {
+  text-align: left;
+}
+.fleet-page th,
+.fleet-page td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+}

@@ -18,6 +18,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -106,6 +108,7 @@ class BookingApiIT {
 
     // --- security and documentation ---
 
+    @Requirement("PDP-41")
     @Test
     void everyBookingEndpointNeedsAToken() throws Exception {
         mvc.perform(post(BOOKINGS).contentType(MediaType.APPLICATION_JSON).content(body(hub.getId(), start, 60)))
@@ -114,6 +117,7 @@ class BookingApiIT {
         mvc.perform(delete(BOOKINGS + "/1")).andExpect(status().isUnauthorized());
     }
 
+    @Requirement("PDP-41")
     @Test
     void everyBookingEndpointIsDocumentedInOpenApi() throws Exception {
         mvc.perform(get("/v3/api-docs"))
@@ -127,6 +131,7 @@ class BookingApiIT {
 
     // --- create, list mine, cancel ---
 
+    @Requirement("PDP-41")
     @Test
     void aUserBooksSeesTheBookingAndCancelsIt() throws Exception {
         bike("BK-1", 80);
@@ -150,6 +155,7 @@ class BookingApiIT {
         assertThat(bookingRepository.findById(id).orElseThrow().getStatus()).isEqualTo(BookingStatus.CANCELLED);
     }
 
+    @Requirement("PDP-41")
     @Test
     void usersOnlySeeTheirOwnBookings() throws Exception {
         bike("BK-1", 80);
@@ -163,6 +169,7 @@ class BookingApiIT {
 
     // --- 400 / 404 / 409 / 403 ---
 
+    @Requirement("PDP-41")
     @Test
     void aPeriodInThePastIsABadRequest() throws Exception {
         bike("BK-1", 80);
@@ -172,6 +179,7 @@ class BookingApiIT {
                 .andExpect(jsonPath("$.detail").value("The booking must start in the future"));
     }
 
+    @Requirement("PDP-41")
     @Test
     void aMissingFieldIsABadRequest() throws Exception {
         mvc.perform(post(BOOKINGS).header(HttpHeaders.AUTHORIZATION, bearer(TIAGO))
@@ -179,11 +187,13 @@ class BookingApiIT {
                 .andExpect(status().isBadRequest());
     }
 
+    @Requirement("PDP-41")
     @Test
     void anUnknownHubIsNotFound() throws Exception {
         book(TIAGO, 999_999L, start, 60).andExpect(status().isNotFound());
     }
 
+    @Requirement("PDP-41")
     @Test
     void whenNoEBikeIsFreeForThePeriodTheBookingIsAConflict() throws Exception {
         bike("BK-1", 80);
@@ -194,6 +204,7 @@ class BookingApiIT {
                 .andExpect(jsonPath("$.detail").value("No e-bikes of this type are free at this hub for this period"));
     }
 
+    @Requirement("PDP-41")
     @Test
     void aSecondActiveBookingIsAConflict() throws Exception {
         bike("BK-1", 80);
@@ -205,6 +216,7 @@ class BookingApiIT {
                 .andExpect(jsonPath("$.detail").value("You already have an active booking or trip"));
     }
 
+    @Requirement("PDP-41")
     @Test
     void onlyTheOwnerCanCancelAndOnlyOnce() throws Exception {
         bike("BK-1", 80);
@@ -223,6 +235,7 @@ class BookingApiIT {
 
     // --- concurrency: the lock on the hub ---
 
+    @Requirement("PDP-41")
     @Test
     void usersBookingTheLastEBikeAtTheSameTimeGetOnlyOneBooking() throws Exception {
         bike("BK-1", 80);

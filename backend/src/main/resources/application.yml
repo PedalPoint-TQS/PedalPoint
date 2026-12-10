@@ -45,6 +45,15 @@ pedalpoint:
     scheduler:
       # every minute: expire bookings not picked up in time, assign e-bikes 10 minutes before the start (R6)
       enabled: true
+  # Prices of a trip (R12, R15): deposit held while the trip is active, minutes included, price of each extra minute
+  payments:
+    deposit: 20.00
+    included-minutes: 45
+    overtime-per-minute: 0.10
+  # SLA deadlines of the maintenance tickets, counted from the opening (R18, US-25)
+  tickets:
+    critical-deadline: 24h
+    normal-deadline: 72h
   # Representative data for a shared environment (PDP-53): off by default, the deployment turns it on.
   # The password is shared by the demo accounts (demo-*@ua.pt) and the load-test accounts (load-NN@ua.pt).
   demo:

@@ -184,4 +184,25 @@ public class Bike {
             this.state = BikeState.AVAILABLE;
         }
     }
+
+    /**
+     * A maintenance ticket was opened (US-25, R19): the e-bike goes to MAINTENANCE and is not listed or booked.
+     * Only an e-bike that is parked and not reserved can go to maintenance: AVAILABLE, CHARGING or already MAINTENANCE.
+     */
+    public void startMaintenance() {
+        if (state != BikeState.AVAILABLE && state != BikeState.CHARGING && state != BikeState.MAINTENANCE) {
+            throw new IllegalStateException("A " + state + " e-bike cannot go to maintenance, " + code);
+        }
+        this.state = BikeState.MAINTENANCE;
+    }
+
+    /**
+     * The last open ticket was closed (US-26, R19): an e-bike in MAINTENANCE becomes AVAILABLE, or CHARGING when its
+     * battery is below {@code minBattery}. An e-bike retired while it had tickets stays RETIRED.
+     */
+    public void endMaintenance(int minBattery) {
+        if (state == BikeState.MAINTENANCE) {
+            this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
+        }
+    }
 }

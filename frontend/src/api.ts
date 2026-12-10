@@ -21,15 +21,46 @@ interface TokenResponse {
   expiresIn: number;
 }
 
-/** A response with an error status. `status` lets the pages react to 401 and 404. */
+/**
+ * A response with an error status. `status` lets the pages react to 401 and 404; `problem` is the
+ * backend's problem detail (RFC 9457) when the response has one.
+ */
 export class ApiError extends Error {
   readonly status: number;
+  readonly problem?: Problem;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, problem?: Problem) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.problem = problem;
   }
+}
+
+export interface Problem {
+  detail?: string;
+  /** Set by POST /api/trips/{id}/end when the hub is full. */
+  suggestedHub?: string | null;
+}
+
+async function readProblem(response: Response): Promise<Problem | undefined> {
+  try {
+    const body: unknown = await response.json();
+    return body && typeof body === 'object' ? (body as Problem) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The message to show for a failed action: the backend's `detail` for 400 and 409 (it is written
+ * for the user, e.g. "You already have an active booking or trip"), otherwise `generic`.
+ */
+export function errorMessage(e: unknown, generic: string): string {
+  if (e instanceof ApiError && (e.status === 400 || e.status === 409) && e.problem?.detail) {
+    return e.problem.detail;
+  }
+  return generic;
 }
 
 async function request<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
@@ -43,6 +74,7 @@ async function request<T>(path: string, init: RequestInit = {}, token?: string |
     throw new ApiError(
       response.status,
       `${init.method ?? 'GET'} ${path} failed (${response.status})`,
+      await readProblem(response),
     );
   }
   return (await response.json()) as T;
@@ -81,4 +113,128 @@ export function getHubs(token: string | null): Promise<Hub[]> {
 /** GET /api/hubs/{hubId}/bikes: only the e-bikes the backend considers available. */
 export function getAvailableBikes(hubId: string | number, token: string | null): Promise<Bike[]> {
   return request<Bike[]>(`/api/hubs/${encodeURIComponent(String(hubId))}/bikes`, {}, token);
+}
+
+export type BookingStatus = 'CONFIRMED' | 'PICKED_UP' | 'EXPIRED' | 'CANCELLED';
+
+export interface Booking {
+  id: number;
+  hub: string;
+  bikeType: BikeType;
+  startAt: string;
+  endAt: string;
+  status: BookingStatus;
+  /** Null until 10 minutes before the start. */
+  assignedBike: string | null;
+}
+
+export interface NewBooking {
+  hubId: number;
+  bikeType: BikeType;
+  /** ISO 8601 instants, e.g. 2026-12-07T09:00:00.000Z */
+  startAt: string;
+  endAt: string;
+}
+
+export type TripStatus = 'ACTIVE' | 'ENDED';
+
+export interface Trip {
+  id: number;
+  bikeCode: string;
+  startHub: string;
+  startedAt: string;
+  /** Null while the trip is active. */
+  endHub: string | null;
+  endedAt: string | null;
+  status: TripStatus;
+}
+
+function sendJson(method: string, body?: unknown): RequestInit {
+  return body === undefined
+    ? { method }
+    : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
+/** POST /api/bookings: 201 confirmed; 400 invalid period and 409 rejected, with the reason in `detail`. */
+export function createBooking(booking: NewBooking, token: string | null): Promise<Booking> {
+  return request<Booking>('/api/bookings', sendJson('POST', booking), token);
+}
+
+/** GET /api/bookings: the user's bookings, earliest first. */
+export function getMyBookings(token: string | null): Promise<Booking[]> {
+  return request<Booking[]>('/api/bookings', {}, token);
+}
+
+/** DELETE /api/bookings/{id}: only a CONFIRMED booking can be cancelled (409 otherwise). */
+export function cancelBooking(id: number, token: string | null): Promise<Booking> {
+  return request<Booking>(`/api/bookings/${id}`, sendJson('DELETE'), token);
+}
+
+/** POST /api/trips: unlocks the e-bike and starts a trip; 409 with the reason in `detail`. */
+export function startTrip(bikeCode: string, token: string | null): Promise<Trip> {
+  return request<Trip>('/api/trips', sendJson('POST', { bikeCode }), token);
+}
+
+/** GET /api/trips: the user's trips, the active one first, then the most recently ended. */
+export function getMyTrips(token: string | null): Promise<Trip[]> {
+  return request<Trip[]>('/api/trips', {}, token);
+}
+
+/**
+ * POST /api/trips/{id}/end: the backend ends the trip at the hub where the e-bike is reported
+ * LOCKED; 409 when it is not locked at a hub or the hub is full (`suggestedHub`).
+ */
+export function endTrip(id: number, token: string | null): Promise<Trip> {
+  return request<Trip>(`/api/trips/${id}/end`, sendJson('POST'), token);
+}
+
+export type BikeState =
+  'AVAILABLE' | 'RESERVED' | 'IN_USE' | 'CHARGING' | 'MAINTENANCE' | 'RETIRED';
+
+/** An e-bike as the operator sees it (GET /api/operator/bikes). */
+export interface FleetBike {
+  id: number;
+  code: string;
+  type: BikeType;
+  state: BikeState;
+  batteryLevel: number;
+  /** Null while the e-bike is in use (it is not parked at a hub). */
+  hubId: number | null;
+  hub: string | null;
+}
+
+export interface FleetFilter {
+  hubId?: number;
+  state?: BikeState;
+}
+
+export interface NewFleetBike {
+  code: string;
+  type: BikeType;
+  hubId: number;
+  batteryLevel: number;
+}
+
+/** GET /api/operator/bikes: the whole fleet, ordered by hub then code; OPERATOR or ADMIN (403 otherwise). */
+export function getFleet(filter: FleetFilter, token: string | null): Promise<FleetBike[]> {
+  const query = new URLSearchParams();
+  if (filter.hubId !== undefined) query.set('hubId', String(filter.hubId));
+  if (filter.state) query.set('state', filter.state);
+  const search = query.toString();
+  return request<FleetBike[]>(`/api/operator/bikes${search ? `?${search}` : ''}`, {}, token);
+}
+
+/** POST /api/operator/bikes: 201; 400 invalid data, 404 unknown hub, 409 code exists or hub full. */
+export function registerBike(bike: NewFleetBike, token: string | null): Promise<FleetBike> {
+  return request<FleetBike>('/api/operator/bikes', sendJson('POST', bike), token);
+}
+
+/** POST /api/operator/bikes/{id}/retire: 409 when it is reserved, in use or already retired. */
+export function retireBike(id: number, token: string | null): Promise<FleetBike> {
+  return request<FleetBike>(`/api/operator/bikes/${id}/retire`, sendJson('POST'), token);
+}
+
+/** POST /api/operator/bikes/{id}/reactivate: 409 when it is not retired or its hub is full. */
+export function reactivateBike(id: number, token: string | null): Promise<FleetBike> {
+  return request<FleetBike>(`/api/operator/bikes/${id}/reactivate`, sendJson('POST'), token);
 }

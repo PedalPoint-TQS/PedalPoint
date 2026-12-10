@@ -9,6 +9,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,6 +51,7 @@ class TelemetryServiceTest {
         bike = new Bike("EB-001", BikeType.E_BIKE, BikeState.AVAILABLE, 80, residencias);
     }
 
+    @Requirement("PDP-21")
     @Test
     void updatesBatteryHubAndTimeOfTheBike() {
         when(bikeRepository.findByCode("EB-001")).thenReturn(Optional.of(bike));
@@ -62,6 +65,7 @@ class TelemetryServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.AVAILABLE);
     }
 
+    @Requirement("PDP-21")
     @Test
     void aLowBatteryAtAHubStartsCharging() {
         when(bikeRepository.findByCode("EB-001")).thenReturn(Optional.of(bike));
@@ -71,6 +75,7 @@ class TelemetryServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.CHARGING);
     }
 
+    @Requirement("PDP-21")
     @Test
     void anUnknownBikeIsIgnored() {
         when(bikeRepository.findByCode("EB-404")).thenReturn(Optional.empty());
@@ -80,6 +85,7 @@ class TelemetryServiceTest {
         assertThat(bike.getBatteryLevel()).isEqualTo(80);
     }
 
+    @Requirement("PDP-21")
     @Test
     void anUnknownHubLeavesTheBikeUntouched() {
         when(bikeRepository.findByCode("EB-001")).thenReturn(Optional.of(bike));
