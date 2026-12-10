@@ -17,6 +17,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -92,6 +94,7 @@ class TicketServiceTest {
 
     // --- open (US-25) ---
 
+    @Requirement("PDP-62")
     @ParameterizedTest(name = "{0}: deadline {1}")
     @CsvSource({ "CRITICAL, 2026-12-08T09:00:00Z", "NORMAL, 2026-12-10T09:00:00Z" })
     void theDeadlineDependsOnTheSeverity(TicketSeverity severity, Instant deadline) {
@@ -106,6 +109,7 @@ class TicketServiceTest {
         assertThat(ticket.outOfSla()).isFalse();
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest
     @EnumSource(value = BikeState.class, names = { "AVAILABLE", "CHARGING", "MAINTENANCE" })
     void openingATicketPutsTheEBikeInMaintenance(BikeState state) {
@@ -117,6 +121,7 @@ class TicketServiceTest {
         verify(ticketRepository).save(any(MaintenanceTicket.class));
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest
     @EnumSource(value = BikeState.class, names = { "RESERVED", "IN_USE", "RETIRED" })
     void aTicketCannotBeOpenedForAReservedUsedOrRetiredEBike(BikeState state) {
@@ -130,6 +135,7 @@ class TicketServiceTest {
         verify(ticketRepository, never()).save(any());
     }
 
+    @Requirement("PDP-62")
     @Test
     void anUnknownEBikeIsNotFound() {
         when(bikeRepository.findByCode("EB-999")).thenReturn(Optional.empty());
@@ -140,6 +146,7 @@ class TicketServiceTest {
 
     // --- assign (US-25) ---
 
+    @Requirement("PDP-62")
     @Test
     void aTicketIsAssignedToATechnician() {
         MaintenanceTicket ticket = ticket(1L, bike("EB-003", BikeState.MAINTENANCE, 80), TicketSeverity.CRITICAL,
@@ -152,6 +159,7 @@ class TicketServiceTest {
         assertThat(ticket.isAssignedTo(SOFIA)).isTrue();
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest
     @EnumSource(value = Role.class, names = "TECHNICIAN", mode = EnumSource.Mode.EXCLUDE)
     void aTicketIsOnlyAssignedToATechnician(Role role) {
@@ -165,6 +173,7 @@ class TicketServiceTest {
         assertThat(ticket.getTechnicianEmail()).isNull();
     }
 
+    @Requirement("PDP-62")
     @Test
     void aClosedTicketCannotBeAssigned() {
         MaintenanceTicket ticket = ticket(1L, bike("EB-003", BikeState.AVAILABLE, 80), TicketSeverity.CRITICAL,
@@ -177,6 +186,7 @@ class TicketServiceTest {
                 .hasMessage(TicketService.ALREADY_CLOSED);
     }
 
+    @Requirement("PDP-62")
     @Test
     void anUnknownTicketOrAccountIsNotFound() {
         when(ticketRepository.findById(9L)).thenReturn(Optional.empty());
@@ -189,6 +199,7 @@ class TicketServiceTest {
 
     // --- lists (US-26, US-27) ---
 
+    @Requirement("PDP-62")
     @Test
     void myTicketsAreOrderedBySeverityThenByDeadline() {
         Bike bike = bike("EB-003", BikeState.MAINTENANCE, 80);
@@ -203,6 +214,7 @@ class TicketServiceTest {
         assertThat(mine).extracting(TicketDto::id).containsExactly(3L, 2L, 1L);
     }
 
+    @Requirement("PDP-62")
     @Test
     void theListMarksTheOpenTicketsPastTheirDeadline() {
         Bike bike = bike("EB-003", BikeState.MAINTENANCE, 80);
@@ -217,6 +229,7 @@ class TicketServiceTest {
                         org.assertj.core.groups.Tuple.tuple(2L, false));
     }
 
+    @Requirement("PDP-62")
     @Test
     void withoutAStatusEveryTicketIsListed() {
         when(ticketRepository.findAllBy()).thenReturn(List.of());
@@ -227,6 +240,7 @@ class TicketServiceTest {
 
     // --- close (US-26, US-27) ---
 
+    @Requirement("PDP-62")
     @ParameterizedTest(name = "battery {0}% -> {1}")
     @CsvSource({ "80, AVAILABLE", "20, AVAILABLE", "19, CHARGING" })
     void closingTheLastOpenTicketReturnsTheEBikeToService(int battery, BikeState expected) {
@@ -244,6 +258,7 @@ class TicketServiceTest {
         assertThat(bike.getState()).isEqualTo(expected);
     }
 
+    @Requirement("PDP-62")
     @Test
     void theEBikeStaysInMaintenanceWhileAnotherTicketIsOpen() {
         Bike bike = bike("EB-003", BikeState.MAINTENANCE, 80);
@@ -257,6 +272,7 @@ class TicketServiceTest {
         verify(usageRules, never()).minBatteryToUse();
     }
 
+    @Requirement("PDP-62")
     @Test
     void aTicketClosedAfterItsDeadlineIsAnSlaBreach() {
         MaintenanceTicket ticket = ticket(1L, bike("EB-003", BikeState.MAINTENANCE, 80), TicketSeverity.CRITICAL,
@@ -271,6 +287,7 @@ class TicketServiceTest {
         assertThat(dto.outOfSla()).isTrue();
     }
 
+    @Requirement("PDP-62")
     @Test
     void aTechnicianCannotCloseATicketAssignedToSomeoneElse() {
         Bike bike = bike("EB-003", BikeState.MAINTENANCE, 80);
@@ -284,6 +301,7 @@ class TicketServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.MAINTENANCE);
     }
 
+    @Requirement("PDP-62")
     @Test
     void anUnassignedTicketCannotBeClosed() {
         ticket(1L, bike("EB-003", BikeState.MAINTENANCE, 80), TicketSeverity.CRITICAL, NOW.plus(Duration.ofHours(1)));
@@ -291,6 +309,7 @@ class TicketServiceTest {
         assertThatThrownBy(() -> service.close(1L, SOFIA)).isInstanceOf(NotYourTicketException.class);
     }
 
+    @Requirement("PDP-62")
     @Test
     void aClosedTicketCannotBeClosedAgain() {
         MaintenanceTicket ticket = ticket(1L, bike("EB-003", BikeState.AVAILABLE, 80), TicketSeverity.CRITICAL,
@@ -306,6 +325,7 @@ class TicketServiceTest {
 
     // --- configuration ---
 
+    @Requirement("PDP-62")
     @Test
     void theDeadlinesMustBePositive() {
         Duration day = Duration.ofHours(24);

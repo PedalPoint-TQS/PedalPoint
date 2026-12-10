@@ -11,6 +11,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttException;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
@@ -53,6 +55,7 @@ class MqttTelemetryAdapterReconnectIT {
         }
     }
 
+    @Requirement("PDP-21")
     @Test
     void subscribesAgainAfterTheBrokerRestarts() throws Exception {
         String url = "tcp://" + MOSQUITTO.getHost() + ":" + HOST_PORT;

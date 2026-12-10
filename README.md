@@ -77,15 +77,33 @@ curl "localhost:8080/api/hubs/1/bikes?type=E_BIKE"
 
 Then open the Web UI, register with a @ua.pt email and look at a hub. The e-bike `PP-E003` starts at 12% in the `CHARGING` state; it reaches the minimum 20% after 8 simulated minutes and then appears as available (about 16 seconds with `SIMULATOR_TICK_SECONDS=2`).
 
+### End-to-end tests (Playwright)
+
+The core flows of the web UI (register and log in, hubs and e-bikes, book an e-bike, start and end a trip) run in a
+real browser against the whole stack (`frontend/e2e/`, PDP-59). Start the stack **without the simulator** (the tests
+send the e-bike telemetry themselves), then run them from `frontend/`:
+
+```
+docker compose up -d --build frontend    # web UI on :80, backend, database and broker; no simulator
+cd frontend && npm ci && npx playwright install chromium
+npm run test:e2e                         # report: npx playwright show-report
+```
+
+The tests can run again on the same database (each one registers a new user and leaves the e-bikes as it found them).
+In GitHub they run in their own workflow, `.github/workflows/e2e.yml`: every night on `dev`, on release pull requests
+into `main`, on a push that changes the E2E tests and by hand (Actions > E2E > Run workflow). If port 80 is taken, set `FRONTEND_PORT` and
+`E2E_BASE_URL=http://localhost:<port>`.
+
 ## Tests and checks
 
-CI (`.github/workflows/ci.yml`) runs three jobs on every push and pull request: `backend`, `simulator` and `frontend`. The backend job also sends the analysis to SonarCloud and fails if the quality gate fails. Locally, each part has its own command:
+CI (`.github/workflows/ci.yml`) runs three jobs on every push and pull request: `backend`, `simulator` and `frontend`. The backend job also sends the analysis of the backend and the frontend (with the coverage of both) to SonarCloud and fails if the quality gate fails; the settings are in `sonar-project.properties`. Locally, each part has its own command:
 
 ```
 cd backend   && ./mvnw verify    # unit + integration tests + Cucumber scenarios (needs Docker)
 cd simulator && ./mvnw verify    # unit tests + integration test against Mosquitto (needs Docker)
 cd frontend  && npm ci && npm run lint && npm test && npm run build
+cd frontend  && npm run test:coverage   # coverage report in frontend/coverage (lcov.info is sent to SonarCloud)
 ```
 
 The Gherkin scenarios live in `backend/src/test/resources/features`; after `./mvnw verify` the Cucumber report is in `backend/target/cucumber-reports/` (HTML, plus JSON for Xray).
-On every push to `main`, CI imports the feature files into Xray (creating or updating the Tests, linked to the stories by the `@PDP-<n>` tags) and then the Cucumber results as a new Test Execution in project PDP.
+On every push to `main`, CI imports the feature files into Xray (creating or updating the Tests, linked to the stories by the `@PDP-<n>` tags) and then the Cucumber results as a new Test Execution in project PDP, together with the results of the unit and integration tests linked to their stories by `@Requirement` (JUnit XML in `backend/target/xray-reports/`).

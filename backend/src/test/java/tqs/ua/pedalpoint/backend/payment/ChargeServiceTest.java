@@ -17,6 +17,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -56,6 +58,7 @@ class ChargeServiceTest {
 
     // --- deposit ---
 
+    @Requirement("PDP-63")
     @Test
     void theDepositIsHeldForTheTrip() {
         when(gateway.hold(TIAGO, DEPOSIT, "Deposit for trip 10")).thenReturn(GatewayResult.approvedWith("sim_1"));
@@ -72,6 +75,7 @@ class ChargeServiceTest {
         verify(failedCharges, never()).record(any());
     }
 
+    @Requirement("PDP-63")
     @Test
     void aRefusedDepositIsRecordedApartAndReported() {
         when(gateway.hold(anyString(), any(), anyString())).thenReturn(GatewayResult.declined());
@@ -88,6 +92,7 @@ class ChargeServiceTest {
 
     // --- settle ---
 
+    @Requirement("PDP-63")
     @Test
     void endingATripChargesTheOvertimeAndReleasesTheDeposit() {
         Charge deposit = Charge.deposit(TIAGO, 10L, DEPOSIT, "sim_1", NOW.minusSeconds(3300));
@@ -110,6 +115,7 @@ class ChargeServiceTest {
         assertThat(deposit.getReleasedAt()).isEqualTo(NOW);
     }
 
+    @Requirement("PDP-63")
     @Test
     void aTripWithinTheIncludedTimeHasNoOvertimeCharge() {
         Overtime overtime = service.settle(TIAGO, 10L, Duration.ofMinutes(45));
@@ -119,6 +125,7 @@ class ChargeServiceTest {
         verify(chargeRepository, never()).save(any());
     }
 
+    @Requirement("PDP-63")
     @Test
     void aRefusedOvertimeIsRecordedAsFailedAndTheDepositIsStillReleased() {
         Charge deposit = Charge.deposit(TIAGO, 10L, DEPOSIT, "sim_1", NOW.minusSeconds(4200));
@@ -135,6 +142,7 @@ class ChargeServiceTest {
         assertThat(deposit.getStatus()).isEqualTo(ChargeStatus.RELEASED);
     }
 
+    @Requirement("PDP-63")
     @Test
     void aTripWithoutAHeldDepositIsStillSettled() {
         Overtime overtime = service.settle(TIAGO, 10L, Duration.ofMinutes(20));
@@ -143,6 +151,7 @@ class ChargeServiceTest {
         verify(gateway, never()).release(anyString());
     }
 
+    @Requirement("PDP-63")
     @Test
     void onlyAHeldDepositCanBeReleased() {
         Charge refused = Charge.deposit(TIAGO, null, DEPOSIT, null, NOW);
@@ -152,6 +161,7 @@ class ChargeServiceTest {
 
     // --- list ---
 
+    @Requirement("PDP-63")
     @Test
     void myChargesComeFromMyEmailOnly() {
         Charge deposit = Charge.deposit(TIAGO, 10L, DEPOSIT, "sim_1", NOW);

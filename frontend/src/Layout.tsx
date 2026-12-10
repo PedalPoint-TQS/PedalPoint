@@ -1,9 +1,10 @@
 import { Link, Outlet, useNavigate } from 'react-router';
 import { useAuth } from './auth';
+import { canManageFleet } from './roles';
 
 /** Header with the log out button, shown on the pages that need login. */
 export function Layout() {
-  const { logOut } = useAuth();
+  const { logOut, roles } = useAuth();
   const navigate = useNavigate();
 
   function handleLogOut() {
@@ -24,6 +25,14 @@ export function Layout() {
           <Link to="/activity" id="nav-activity">
             My activity
           </Link>
+          {canManageFleet(roles) && (
+            <>
+              {' '}
+              <Link to="/operator" id="nav-fleet">
+                Fleet
+              </Link>
+            </>
+          )}
         </nav>
         <button type="button" id="logout-button" onClick={handleLogOut}>
           Log out

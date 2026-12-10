@@ -19,6 +19,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -83,6 +85,7 @@ class TripServiceTest {
 
     // --- US-06: unlock ---
 
+    @Requirement("PDP-38")
     @Test
     void unlockingAnAvailableBikeStartsATripAtItsHub() {
         Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
@@ -96,6 +99,7 @@ class TripServiceTest {
         assertThat(bike.getHub()).isNull();
     }
 
+    @Requirement("PDP-38")
     @Test
     void anAvailableBikeExactlyAtTheMinimumBatteryCanBeUnlocked() {
         parked("EB-001", BikeState.AVAILABLE, MIN_BATTERY, residencias);
@@ -103,6 +107,7 @@ class TripServiceTest {
         assertThat(service.start(TIAGO, "EB-001").status()).isEqualTo(TripStatus.ACTIVE);
     }
 
+    @Requirement("PDP-38")
     @ParameterizedTest
     @CsvSource({
             "CHARGING, 15, This e-bike is charging",
@@ -120,6 +125,7 @@ class TripServiceTest {
         verify(tripRepository, never()).save(any());
     }
 
+    @Requirement("PDP-38")
     @Test
     void aBikeInUseCannotBeUnlocked() {
         Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
@@ -128,6 +134,7 @@ class TripServiceTest {
         assertThatThrownBy(() -> service.start(TIAGO, "EB-001")).hasMessage("This e-bike is not available");
     }
 
+    @Requirement("PDP-38")
     @Test
     void aUserWithAnActiveTripCannotUnlockAnotherBike() {
         Bike bike = parked("EB-002", BikeState.AVAILABLE, 80, residencias);
@@ -139,6 +146,7 @@ class TripServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.AVAILABLE);
     }
 
+    @Requirement("PDP-38")
     @Test
     void theLimitOfActiveTripsComesFromTheUsageRules() {
         parked("EB-002", BikeState.AVAILABLE, 80, residencias);
@@ -150,6 +158,7 @@ class TripServiceTest {
 
     // --- US-05/US-06: unlock with a booking ---
 
+    @Requirement("PDP-41")
     @Test
     void unlockingTheBikeAssignedToMyBookingPicksTheBookingUp() {
         Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
@@ -168,6 +177,7 @@ class TripServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.IN_USE);
     }
 
+    @Requirement("PDP-41")
     @Test
     void aConfirmedBookingCountsAsAnActiveBookingOrTrip() {
         Bike bike = parked("EB-002", BikeState.AVAILABLE, 80, residencias);
@@ -179,6 +189,7 @@ class TripServiceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.AVAILABLE);
     }
 
+    @Requirement("PDP-38")
     @Test
     void anUnknownBikeIsNotFound() {
         when(bikeRepository.findByCode("EB-999")).thenReturn(Optional.empty());
@@ -188,6 +199,7 @@ class TripServiceTest {
 
     // --- US-39: deposit ---
 
+    @Requirement("PDP-63")
     @Test
     void unlockingHoldsTheDepositOfTheTrip() {
         parked("EB-001", BikeState.AVAILABLE, 80, residencias);
@@ -202,6 +214,7 @@ class TripServiceTest {
         verify(chargeService).holdDeposit(TIAGO, 10L);
     }
 
+    @Requirement("PDP-63")
     @Test
     void aRefusedDepositRejectsTheUnlock() {
         parked("EB-001", BikeState.AVAILABLE, 80, residencias);
@@ -213,6 +226,7 @@ class TripServiceTest {
 
     // --- US-12: overtime ---
 
+    @Requirement("PDP-63")
     @Test
     void endingATripSettlesItsDurationAndRecordsTheOvertime() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -226,6 +240,7 @@ class TripServiceTest {
         assertThat(ended.overtimeCost()).isEqualByComparingTo("0.30");
     }
 
+    @Requirement("PDP-63")
     @Test
     void aTripThatDoesNotEndIsNotSettled() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -237,6 +252,7 @@ class TripServiceTest {
 
     // --- US-07: end ---
 
+    @Requirement("PDP-38")
     @Test
     void theTripEndsAtTheHubWhereTheBikeIsLocked() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -251,6 +267,7 @@ class TripServiceTest {
         assertThat(trip.getBike().getHub()).isSameAs(biblioteca);
     }
 
+    @Requirement("PDP-38")
     @ParameterizedTest
     @CsvSource({ "20, AVAILABLE", "19, CHARGING" })
     void belowTheMinimumBatteryTheBikeIsChargingAtTheEnd(int battery, BikeState state) {
@@ -262,6 +279,7 @@ class TripServiceTest {
         assertThat(trip.getBike().getState()).isEqualTo(state);
     }
 
+    @Requirement("PDP-38")
     @Test
     void theTripDoesNotEndWhenTheBikeIsNotLocked() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -274,6 +292,7 @@ class TripServiceTest {
         assertThat(trip.getBike().getState()).isEqualTo(BikeState.IN_USE);
     }
 
+    @Requirement("PDP-38")
     @Test
     void theTripDoesNotEndOutsideAHub() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -283,6 +302,7 @@ class TripServiceTest {
         assertThat(trip.isActive()).isTrue();
     }
 
+    @Requirement("PDP-38")
     @Test
     void theTripDoesNotEndWithoutTelemetryAfterTheUnlock() {
         activeTrip(10L, TIAGO, 60);
@@ -290,6 +310,7 @@ class TripServiceTest {
         assertThatThrownBy(() -> service.end(TIAGO, 10L)).hasMessage("Lock the e-bike at a hub to end the trip");
     }
 
+    @Requirement("PDP-38")
     @Test
     void aFullHubSuggestsTheNearestHubWithFreeDocks() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -306,6 +327,7 @@ class TripServiceTest {
         assertThat(trip.getBike().getState()).isEqualTo(BikeState.IN_USE);
     }
 
+    @Requirement("PDP-38")
     @Test
     void aNearerHubThatIsAlsoFullIsNotSuggested() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -319,6 +341,7 @@ class TripServiceTest {
                         e -> assertThat(e.getSuggestedHub()).isEqualTo("Residências"));
     }
 
+    @Requirement("PDP-38")
     @Test
     void hubsWithoutALocationAreNeverSuggested() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -330,6 +353,7 @@ class TripServiceTest {
                 .isInstanceOfSatisfying(HubFullException.class, e -> assertThat(e.getSuggestedHub()).isNull());
     }
 
+    @Requirement("PDP-38")
     @Test
     void aHubWithOneFreeDockAcceptsTheBike() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -339,6 +363,7 @@ class TripServiceTest {
         assertThat(service.end(TIAGO, 10L).endHub()).isEqualTo("Física");
     }
 
+    @Requirement("PDP-38")
     @Test
     void retiredBikesDoNotTakeADock() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -350,6 +375,7 @@ class TripServiceTest {
         verify(bikeRepository).countByHubIdAndStateNot(fisica.getId(), BikeState.RETIRED);
     }
 
+    @Requirement("PDP-38")
     @Test
     void aUserCannotEndTheTripOfAnotherUser() {
         Trip trip = activeTrip(10L, BEATRIZ, 60);
@@ -359,6 +385,7 @@ class TripServiceTest {
         assertThat(trip.isActive()).isTrue();
     }
 
+    @Requirement("PDP-38")
     @Test
     void anEndedTripCannotEndAgain() {
         Trip trip = activeTrip(10L, TIAGO, 60);
@@ -369,6 +396,7 @@ class TripServiceTest {
                 .isInstanceOf(TripRejectedException.class).hasMessage("This trip has already ended");
     }
 
+    @Requirement("PDP-38")
     @Test
     void anUnknownTripIsNotFound() {
         when(tripRepository.findById(99L)).thenReturn(Optional.empty());
@@ -378,6 +406,7 @@ class TripServiceTest {
 
     // --- PDP-48: my trips ---
 
+    @Requirement("PDP-48")
     @Test
     void myTripsListTheActiveTripFirstThenTheMostRecentlyEnded() {
         Trip endedFirst = trip(1L, "EB-001", NOW.minusSeconds(7200), NOW.minusSeconds(6000));

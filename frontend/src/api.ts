@@ -187,3 +187,54 @@ export function getMyTrips(token: string | null): Promise<Trip[]> {
 export function endTrip(id: number, token: string | null): Promise<Trip> {
   return request<Trip>(`/api/trips/${id}/end`, sendJson('POST'), token);
 }
+
+export type BikeState =
+  'AVAILABLE' | 'RESERVED' | 'IN_USE' | 'CHARGING' | 'MAINTENANCE' | 'RETIRED';
+
+/** An e-bike as the operator sees it (GET /api/operator/bikes). */
+export interface FleetBike {
+  id: number;
+  code: string;
+  type: BikeType;
+  state: BikeState;
+  batteryLevel: number;
+  /** Null while the e-bike is in use (it is not parked at a hub). */
+  hubId: number | null;
+  hub: string | null;
+}
+
+export interface FleetFilter {
+  hubId?: number;
+  state?: BikeState;
+}
+
+export interface NewFleetBike {
+  code: string;
+  type: BikeType;
+  hubId: number;
+  batteryLevel: number;
+}
+
+/** GET /api/operator/bikes: the whole fleet, ordered by hub then code; OPERATOR or ADMIN (403 otherwise). */
+export function getFleet(filter: FleetFilter, token: string | null): Promise<FleetBike[]> {
+  const query = new URLSearchParams();
+  if (filter.hubId !== undefined) query.set('hubId', String(filter.hubId));
+  if (filter.state) query.set('state', filter.state);
+  const search = query.toString();
+  return request<FleetBike[]>(`/api/operator/bikes${search ? `?${search}` : ''}`, {}, token);
+}
+
+/** POST /api/operator/bikes: 201; 400 invalid data, 404 unknown hub, 409 code exists or hub full. */
+export function registerBike(bike: NewFleetBike, token: string | null): Promise<FleetBike> {
+  return request<FleetBike>('/api/operator/bikes', sendJson('POST', bike), token);
+}
+
+/** POST /api/operator/bikes/{id}/retire: 409 when it is reserved, in use or already retired. */
+export function retireBike(id: number, token: string | null): Promise<FleetBike> {
+  return request<FleetBike>(`/api/operator/bikes/${id}/retire`, sendJson('POST'), token);
+}
+
+/** POST /api/operator/bikes/{id}/reactivate: 409 when it is not retired or its hub is full. */
+export function reactivateBike(id: number, token: string | null): Promise<FleetBike> {
+  return request<FleetBike>(`/api/operator/bikes/${id}/reactivate`, sendJson('POST'), token);
+}

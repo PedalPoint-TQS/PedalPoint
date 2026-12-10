@@ -8,6 +8,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
@@ -58,6 +60,7 @@ class MqttTelemetryAdapterIT {
         publisher.publish("pedalpoint/bikes/" + bikeCode + "/telemetry", message);
     }
 
+    @Requirement("PDP-21")
     @Test
     void readsAMessagePublishedToTheBroker() throws Exception {
         publish("EB-001", "{\"battery\":42,\"hub\":\"Biblioteca\",\"lock\":\"LOCKED\"}");
@@ -66,6 +69,7 @@ class MqttTelemetryAdapterIT {
                 .containsExactly(new TelemetryMessage("EB-001", 42, "Biblioteca", "LOCKED", null)));
     }
 
+    @Requirement("PDP-21")
     @Test
     void anInvalidMessageDoesNotStopTheNextOnes() throws Exception {
         publish("EB-001", "this is not json");
@@ -75,6 +79,7 @@ class MqttTelemetryAdapterIT {
                 () -> assertThat(received).extracting(TelemetryMessage::bikeCode).containsExactly("EB-002"));
     }
 
+        @Requirement("PDP-21")
         @Test
     void readsMessagesFromSeveralEBikesThroughTheWildcard() throws Exception {
         publish("EB-001", "{\"battery\":42}");
@@ -84,6 +89,7 @@ class MqttTelemetryAdapterIT {
                 .extracting(TelemetryMessage::bikeCode).containsExactlyInAnyOrder("EB-001", "EB-003"));
     }
 
+    @Requirement("PDP-21")
     @Test
     void ignoresTopicsOutsideTheTelemetryFilter() throws Exception {
         publishTo("pedalpoint/bikes/EB-001/status", "{\"battery\":10}");

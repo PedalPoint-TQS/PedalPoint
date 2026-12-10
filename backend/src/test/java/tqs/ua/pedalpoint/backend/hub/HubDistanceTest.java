@@ -3,10 +3,13 @@ package tqs.ua.pedalpoint.backend.hub;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 
 class HubDistanceTest {
 
+    @Requirement("PDP-38")
     @Test
     void distanceBetweenTwoHubsInMetres() {
         Hub a = new Hub("A", 10, 40.6280, -8.6550);
@@ -18,6 +21,7 @@ class HubDistanceTest {
         assertThat(a.distanceTo(a)).isZero();
     }
 
+    @Requirement("PDP-38")
     @Test
     void aHubHasALocationOnlyWithBothCoordinates() {
         assertThat(new Hub("A", 10, 40.6, -8.6).hasLocation()).isTrue();

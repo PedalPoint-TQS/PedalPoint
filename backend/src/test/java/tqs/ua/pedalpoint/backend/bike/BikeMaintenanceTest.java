@@ -3,6 +3,8 @@ package tqs.ua.pedalpoint.backend.bike;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,6 +21,7 @@ class BikeMaintenanceTest {
         return new Bike("EB-003", BikeType.E_BIKE, state, battery, new Hub("Biblioteca", 8));
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest
     @EnumSource(value = BikeState.class, names = { "AVAILABLE", "CHARGING", "MAINTENANCE" })
     void aParkedEBikeGoesToMaintenance(BikeState state) {
@@ -29,6 +32,7 @@ class BikeMaintenanceTest {
         assertThat(bike.getState()).isEqualTo(BikeState.MAINTENANCE);
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest
     @EnumSource(value = BikeState.class, names = { "RESERVED", "IN_USE", "RETIRED" })
     void aReservedUsedOrRetiredEBikeCannotGoToMaintenance(BikeState state) {
@@ -38,6 +42,7 @@ class BikeMaintenanceTest {
         assertThat(bike.getState()).isEqualTo(state);
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest(name = "battery {0}% -> {1}")
     @CsvSource({ "80, AVAILABLE", "20, AVAILABLE", "19, CHARGING", "0, CHARGING" })
     void leavingMaintenanceDependsOnTheBattery(int battery, BikeState expected) {
@@ -48,6 +53,7 @@ class BikeMaintenanceTest {
         assertThat(bike.getState()).isEqualTo(expected);
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest
     @EnumSource(value = BikeState.class, names = { "RETIRED", "AVAILABLE", "CHARGING" })
     void endingMaintenanceDoesNotChangeAnEBikeThatIsNotInMaintenance(BikeState state) {
@@ -58,6 +64,7 @@ class BikeMaintenanceTest {
         assertThat(bike.getState()).isEqualTo(state);
     }
 
+    @Requirement("PDP-62")
     @Test
     void anEBikeInMaintenanceDoesNotChangeStateWithTheBattery() {
         Bike bike = bike(BikeState.MAINTENANCE, 80);

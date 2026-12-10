@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -83,6 +85,7 @@ class UsageRulesApiIT {
         return "Bearer " + JsonPath.read(response, "$.accessToken");
     }
 
+    @Requirement("PDP-39")
     @Test
     void getRules_withoutToken_returns401() throws Exception {
         mvc.perform(get(RULES))
@@ -90,6 +93,7 @@ class UsageRulesApiIT {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    @Requirement("PDP-39")
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({ "USER, 403", "OPERATOR, 403", "TECHNICIAN, 403", "CLIENT_MANAGER, 200", "ADMIN, 200" })
     void updateRules_onlyTheUniversityManagerAndTheAdmin(Role role, int expectedStatus) throws Exception {
@@ -98,6 +102,7 @@ class UsageRulesApiIT {
                 .andExpect(status().is(expectedStatus));
     }
 
+    @Requirement("PDP-39")
     @Test
     void getRules_beforeAnyChange_returnsTheValuesOfTheSpecification() throws Exception {
         mvc.perform(get(RULES).header(HttpHeaders.AUTHORIZATION, tokenWithRole(Role.CLIENT_MANAGER)))
@@ -109,6 +114,7 @@ class UsageRulesApiIT {
                 .andExpect(jsonPath("$.maxActiveBookings").value(1));
     }
 
+    @Requirement("PDP-39")
     @Test
     void updateRules_areStoredAndReturnedByTheNextRead() throws Exception {
         String token = tokenWithRole(Role.CLIENT_MANAGER);
@@ -127,6 +133,7 @@ class UsageRulesApiIT {
                 .andExpect(jsonPath("$.maxActiveBookings").value(2));
     }
 
+    @Requirement("PDP-39")
     @Test
     void updateRules_withAnInvalidValue_returns400AndKeepsTheRules() throws Exception {
         String token = tokenWithRole(Role.CLIENT_MANAGER);
@@ -142,6 +149,7 @@ class UsageRulesApiIT {
                 .andExpect(jsonPath("$.minBatteryToUse").value(20));
     }
 
+    @Requirement("PDP-39")
     @Test
     void updateRules_withAMissingRule_returns400() throws Exception {
         String missing = """
@@ -154,6 +162,7 @@ class UsageRulesApiIT {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    @Requirement("PDP-39")
     @Test
     void aNewMinimumBattery_changesTheEBikesListedToUsers() throws Exception {
         Hub hub = hubRepository.save(new Hub("Rules test hub", 5));
@@ -175,6 +184,7 @@ class UsageRulesApiIT {
         }
     }
 
+    @Requirement("PDP-39")
     @Test
     void apiDocs_documentTheUsageRulesEndpointsWithBearerAuth() throws Exception {
         mvc.perform(get("/v3/api-docs"))

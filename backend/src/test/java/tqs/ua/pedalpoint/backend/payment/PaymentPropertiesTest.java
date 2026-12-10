@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.Duration;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -16,6 +18,7 @@ class PaymentPropertiesTest {
     private final PaymentProperties properties =
             new PaymentProperties(new BigDecimal("20"), 45, new BigDecimal("0.1"));
 
+    @Requirement("PDP-63")
     @ParameterizedTest(name = "{0} s -> {1} min, {2} EUR")
     @CsvSource({ "1800, 0, 0.00", "2700, 0, 0.00", "2759, 0, 0.00", "2760, 1, 0.10", "3300, 10, 1.00",
         "4200, 25, 2.50", "7200, 75, 7.50" })
@@ -26,6 +29,7 @@ class PaymentPropertiesTest {
         assertThat(properties.overtimeCost(overtime)).isEqualByComparingTo(cost);
     }
 
+    @Requirement("PDP-63")
     @Test
     void amountsHaveTwoDecimals() {
         assertThat(properties.deposit()).isEqualTo(new BigDecimal("20.00"));
@@ -33,6 +37,7 @@ class PaymentPropertiesTest {
         assertThat(properties.overtimeCost(3)).isEqualTo(new BigDecimal("0.30"));
     }
 
+    @Requirement("PDP-63")
     @Test
     void invalidValuesAreRejectedAtStartup() {
         BigDecimal price = new BigDecimal("0.10");
