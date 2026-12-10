@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,6 +97,7 @@ class TripApiIT {
         hubRepository.deleteAll(java.util.List.of(start, small, near));
     }
 
+    @Requirement("PDP-38")
     @Test
     void aTripNeedsAToken() throws Exception {
         bike("IT-001", BikeState.AVAILABLE, 80, start);
@@ -103,6 +106,7 @@ class TripApiIT {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Requirement("PDP-38")
     @Test
     void unlockingStartsATripAndTheBikeLeavesTheHub() throws Exception {
         bike("IT-001", BikeState.AVAILABLE, 80, start);
@@ -120,6 +124,7 @@ class TripApiIT {
         assertThat(tripRepository.countByUserEmailAndStatus(TIAGO, TripStatus.ACTIVE)).isEqualTo(1);
     }
 
+    @Requirement("PDP-38")
     @Test
     void aRejectedUnlockIsAConflictWithTheReason() throws Exception {
         bike("IT-001", BikeState.CHARGING, 15, start);
@@ -129,12 +134,14 @@ class TripApiIT {
                 .andExpect(jsonPath("$.detail").value("This e-bike is charging"));
     }
 
+    @Requirement("PDP-38")
     @Test
     void anUnknownBikeIsNotFoundAndABlankCodeIsABadRequest() throws Exception {
         unlock(TIAGO, "IT-999").andExpect(status().isNotFound());
         unlock(TIAGO, " ").andExpect(status().isBadRequest());
     }
 
+    @Requirement("PDP-38")
     @Test
     void theTripEndsWhenTheBikeIsLockedAtAHub() throws Exception {
         long tripId = startTrip(TIAGO, "IT-001");
@@ -150,6 +157,7 @@ class TripApiIT {
         assertThat(bike.getHub().getId()).isEqualTo(near.getId());
     }
 
+    @Requirement("PDP-38")
     @Test
     void aFullHubIsAConflictThatSuggestsTheNearestHub() throws Exception {
         bike("IT-050", BikeState.AVAILABLE, 90, small);
@@ -163,6 +171,7 @@ class TripApiIT {
         assertThat(tripRepository.findById(tripId).orElseThrow().isActive()).isTrue();
     }
 
+    @Requirement("PDP-38")
     @Test
     void aBikeThatIsNotLockedDoesNotEndTheTrip() throws Exception {
         long tripId = startTrip(TIAGO, "IT-001");
@@ -173,6 +182,7 @@ class TripApiIT {
                 .andExpect(jsonPath("$.detail").value("Lock the e-bike at a hub to end the trip"));
     }
 
+    @Requirement("PDP-38")
     @Test
     void aUserCannotEndTheTripOfAnotherUser() throws Exception {
         long tripId = startTrip(BEATRIZ, "IT-002");
@@ -183,11 +193,13 @@ class TripApiIT {
 
     // --- PDP-48: GET /api/trips ---
 
+    @Requirement("PDP-48")
     @Test
     void myTripsNeedAToken() throws Exception {
         mvc.perform(get("/api/trips")).andExpect(status().isUnauthorized());
     }
 
+    @Requirement("PDP-48")
     @Test
     void myTripsListOnlyMineWithTheActiveTripFirstThenTheMostRecentlyEnded() throws Exception {
         Instant now = Instant.parse("2026-12-07T12:00:00Z");
@@ -209,6 +221,7 @@ class TripApiIT {
                 .andExpect(jsonPath("$[1].endedAt").value("2026-12-07T11:10:00Z"));
     }
 
+    @Requirement("PDP-48")
     @Test
     void aUserWithoutTripsGetsAnEmptyList() throws Exception {
         endedTrip(BEATRIZ, "IT-020", Instant.parse("2026-12-07T09:00:00Z"), Instant.parse("2026-12-07T09:30:00Z"));
@@ -218,6 +231,7 @@ class TripApiIT {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Requirement("PDP-48")
     @Test
     void myTripsAreLoadedWithTheirBikeAndHubsInOneQuery() {
         endedTrip(TIAGO, "IT-010", Instant.parse("2026-12-07T09:00:00Z"), Instant.parse("2026-12-07T09:30:00Z"));

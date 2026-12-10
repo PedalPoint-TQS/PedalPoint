@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 
 import tqs.ua.pedalpoint.backend.payment.PaymentGateway.GatewayResult;
@@ -14,6 +16,7 @@ class SimulatedPaymentAdapterTest {
 
     private final SimulatedPaymentAdapter gateway = new SimulatedPaymentAdapter();
 
+    @Requirement("PDP-63")
     @Test
     void everyPaymentIsApprovedWithItsOwnReference() {
         GatewayResult hold = gateway.hold("tiago@ua.pt", AMOUNT, "deposit");
@@ -25,6 +28,7 @@ class SimulatedPaymentAdapterTest {
         assertThat(gateway.release(hold.reference())).isEqualTo(GatewayResult.approvedWith(hold.reference()));
     }
 
+    @Requirement("PDP-63")
     @Test
     void onlyTheNextPaymentIsDeclined() {
         gateway.declineNextPayment();
@@ -33,6 +37,7 @@ class SimulatedPaymentAdapterTest {
         assertThat(gateway.hold("tiago@ua.pt", AMOUNT, "deposit").approved()).isTrue();
     }
 
+    @Requirement("PDP-63")
     @Test
     void aDeclinedChargeAndAResetWork() {
         gateway.declineNextPayment();

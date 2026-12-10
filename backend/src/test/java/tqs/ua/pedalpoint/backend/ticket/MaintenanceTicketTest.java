@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.time.Instant;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -26,6 +28,7 @@ class MaintenanceTicketTest {
         return new MaintenanceTicket(bike, TicketType.REPAIR, TicketSeverity.CRITICAL, null, OPENED, DEADLINE);
     }
 
+    @Requirement("PDP-62")
     @Test
     void aNewTicketIsOpenAndNotAssigned() {
         MaintenanceTicket ticket = ticket();
@@ -37,12 +40,14 @@ class MaintenanceTicketTest {
         assertThat(ticket.isSlaBreached()).isFalse();
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest(name = "{0} minutes after the deadline: out of SLA = {1}")
     @CsvSource({ "-1, false", "0, false", "1, true" })
     void anOpenTicketIsOutOfTheSlaOnlyAfterItsDeadline(long minutesAfterDeadline, boolean outOfSla) {
         assertThat(ticket().isOutOfSla(DEADLINE.plus(Duration.ofMinutes(minutesAfterDeadline)))).isEqualTo(outOfSla);
     }
 
+    @Requirement("PDP-62")
     @ParameterizedTest(name = "closed {0} minutes after the deadline: breach = {1}")
     @CsvSource({ "-60, false", "0, false", "1, true" })
     void aTicketClosedAfterItsDeadlineIsAnSlaBreach(long minutesAfterDeadline, boolean breached) {
@@ -56,6 +61,7 @@ class MaintenanceTicketTest {
         assertThat(ticket.isSlaBreached()).isEqualTo(breached);
     }
 
+    @Requirement("PDP-62")
     @Test
     void aClosedTicketKeepsItsSlaMarkWhateverTheTimeIsNow() {
         MaintenanceTicket onTime = ticket();
@@ -68,6 +74,7 @@ class MaintenanceTicketTest {
         assertThat(late.isOutOfSla(OPENED)).isTrue();
     }
 
+    @Requirement("PDP-62")
     @Test
     void aTicketIsAssignedToATechnicianIgnoringCase() {
         MaintenanceTicket ticket = ticket();
@@ -79,6 +86,7 @@ class MaintenanceTicketTest {
         assertThat(ticket().isAssignedTo("sofia@ua.pt")).as("not assigned yet").isFalse();
     }
 
+    @Requirement("PDP-62")
     @Test
     void aClosedTicketCannotBeClosedOrAssignedAgain() {
         MaintenanceTicket ticket = ticket();

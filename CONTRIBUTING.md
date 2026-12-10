@@ -130,6 +130,20 @@ infra/xray/tag-features.sh
 
 The script only adds tags: it never removes a tag or changes a step.
 
+### Xray: unit and integration tests
+
+Every JUnit test (`*Test`, `*IT`) is linked to the story it tests with `@Requirement` (xray-junit-extensions, PDP-58):
+
+```java
+@Requirement("PDP-41")
+@Test
+void aUserWithAConfirmedBookingCannotBookAgain() { ... }
+```
+
+Only annotated tests go into the report (`backend/target/xray-reports/`). On every push to `main`, CI adds it to the
+Test Execution of the Cucumber results: each test becomes a Generic Test on its first import, linked to its story,
+with the result of the run. A test without `@Requirement` is left out of Xray.
+
 ## 7. Code style
 
 **Backend**

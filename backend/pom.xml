@@ -138,6 +138,14 @@
 			<artifactId>junit-platform-suite</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Xray (PDP-58): @Requirement on unit and integration tests and a JUnit XML report with it, imported by CI;
+		     1.x is the line for JUnit 6. Settings: src/test/resources/xray-junit-extensions.properties -->
+		<dependency>
+			<groupId>app.getxray</groupId>
+			<artifactId>xray-junit-extensions</artifactId>
+			<version>1.0.1</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<dependencyManagement>

@@ -6,6 +6,8 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +24,7 @@ class HubServiceTest {
     @InjectMocks
     private HubService hubService;
 
+    @Requirement("PDP-20")
     @Test
     void findAll_mapsHubsToDtos() {
         when(hubRepository.findAllByOrderByNameAsc())
@@ -36,6 +39,7 @@ class HubServiceTest {
                         tuple("Residências", 20));
     }
 
+    @Requirement("PDP-20")
     @Test
     void findAll_returnsEmptyListWhenNoHubs() {
         when(hubRepository.findAllByOrderByNameAsc()).thenReturn(List.of());

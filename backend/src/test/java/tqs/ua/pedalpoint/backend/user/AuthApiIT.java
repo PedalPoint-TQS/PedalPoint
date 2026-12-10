@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +62,7 @@ class AuthApiIT {
         register(email, password, "STUDENT").andExpect(status().isCreated());
     }
 
+    @Requirement("PDP-19")
     @Test
     void scenario_registerWithUaEmail() throws Exception {
         register("ana@ua.pt", "Secret123!", "STUDENT")
@@ -76,6 +79,7 @@ class AuthApiIT {
         assertThat(stored.getPasswordHash()).isNotEqualTo("Secret123!");
     }
 
+    @Requirement("PDP-19")
     @Test
     void scenario_rejectEmailOutsideUaDomain() throws Exception {
         register("ana@gmail.com", "Secret123!", "STUDENT")
@@ -85,6 +89,7 @@ class AuthApiIT {
         assertThat(userRepository.count()).isZero();
     }
 
+    @Requirement("PDP-19")
     @Test
     void scenario_rejectDuplicateEmail() throws Exception {
         anAccountExists("ana@ua.pt", "Secret123!");
@@ -96,6 +101,7 @@ class AuthApiIT {
         assertThat(userRepository.count()).isEqualTo(1);
     }
 
+    @Requirement("PDP-19")
     @Test
     void scenario_logInWithValidCredentials() throws Exception {
         anAccountExists("ana@ua.pt", "Secret123!");
@@ -110,6 +116,7 @@ class AuthApiIT {
         assertThat(jwt.getClaimAsStringList("roles")).containsExactly("USER");
     }
 
+    @Requirement("PDP-19")
     @Test
     void scenario_rejectWrongCredentials() throws Exception {
         anAccountExists("ana@ua.pt", "Secret123!");
