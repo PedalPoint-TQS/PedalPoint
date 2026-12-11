@@ -50,6 +50,8 @@ services:
       PEDALPOINT_JWT_SECRET: ${PEDALPOINT_JWT_SECRET:?set PEDALPOINT_JWT_SECRET}
       PEDALPOINT_ADMIN_EMAIL: ${PEDALPOINT_ADMIN_EMAIL:-}
       PEDALPOINT_ADMIN_PASSWORD: ${PEDALPOINT_ADMIN_PASSWORD:-}
+      PEDALPOINT_DEMO_ENABLED: ${PEDALPOINT_DEMO_ENABLED:-false}
+      PEDALPOINT_DEMO_PASSWORD: ${PEDALPOINT_DEMO_PASSWORD:-}
       PEDALPOINT_TELEMETRY_MQTT_ENABLED: "true"
       PEDALPOINT_TELEMETRY_MQTT_BROKER_URL: tcp://mosquitto:1883
       # the heap plus metaspace and threads must fit in mem_limit
@@ -67,6 +69,8 @@ services:
     environment:
       MQTT_BROKER_URL: tcp://mosquitto:1883
       TICK_SECONDS: 60
+      # also simulates the e-bikes of the demo data (PDP-53), so that the trips of the load test (PDP-55) can end
+      SIMULATOR_DEMO_FLEET: ${PEDALPOINT_DEMO_ENABLED:-false}
       CHARGE_PERCENT_PER_TICK: 1
       JAVA_TOOL_OPTIONS: -Xmx48m -XX:MaxMetaspaceSize=64m -XX:+UseSerialGC
     mem_limit: 128m
