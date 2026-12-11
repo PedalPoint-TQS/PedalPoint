@@ -15,7 +15,9 @@ public final class SimulatorApplication {
     public static void main(String[] args) throws Exception {
         SimulatorConfig config = SimulatorConfig.fromEnvironment(System.getenv());
         MqttTelemetryPublisher publisher = new MqttTelemetryPublisher(config.brokerUrl(), "pedalpoint-simulator");
-        FleetSimulator simulator = new FleetSimulator(DefaultFleet.create(), config.chargePerTick(), publisher);
+        FleetSimulator simulator = new FleetSimulator(
+                config.demoFleet() ? DefaultFleet.createWithDemoData() : DefaultFleet.create(),
+                config.chargePerTick(), publisher);
 
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
