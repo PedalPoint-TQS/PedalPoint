@@ -89,6 +89,7 @@ cd frontend && npm ci && npx playwright install chromium
 npm run test:e2e                         # report: npx playwright show-report
 ```
 
+`e2e/accessibility.e2e.ts` also checks the login, register, hubs, hub and My activity pages with axe (WCAG 2.1 A and AA, PDP-61): a serious or critical violation fails the test, and every violation found is attached to the report.
 The tests can run again on the same database (each one registers a new user and leaves the e-bikes as it found them).
 In GitHub they run in their own workflow, `.github/workflows/e2e.yml`: every night on `dev`, on release pull requests
 into `main`, on a push that changes the E2E tests and by hand (Actions > E2E > Run workflow). If port 80 is taken, set `FRONTEND_PORT` and
