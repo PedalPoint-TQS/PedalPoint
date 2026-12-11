@@ -68,7 +68,7 @@ jobs:
       # the frontend coverage (lcov.info) comes from the frontend job
       - name: Download frontend coverage
         if: env.SONAR_TOKEN != ''
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: frontend-coverage
           path: frontend/coverage
