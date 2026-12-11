@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 
 /** The delivery rules of the adapter, without a broker (the broker itself is covered by MqttTelemetryAdapterIT). */
@@ -19,6 +21,7 @@ class MqttTelemetryAdapterTest {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
+    @Requirement("PDP-21")
     @Test
     void anInvalidMessageIsDroppedAndTheNextOnesAreStillDelivered() {
         adapter.deliver(received::add, "pedalpoint/bikes/EB-001/telemetry", json("garbage"));
@@ -27,6 +30,7 @@ class MqttTelemetryAdapterTest {
         assertThat(received).extracting(TelemetryMessage::bikeCode).containsExactly("EB-002");
     }
 
+    @Requirement("PDP-21")
     @Test
     void aFailingHandlerDoesNotStopTheNextMessages() {
         TelemetryHandler failingOnce = new TelemetryHandler() {
@@ -48,6 +52,7 @@ class MqttTelemetryAdapterTest {
         assertThat(received).extracting(TelemetryMessage::bikeCode).containsExactly("EB-002");
     }
 
+    @Requirement("PDP-21")
     @Test
     void propertiesFallBackToTheDefaults() {
         MqttProperties properties = new MqttProperties(false, " ", null, "");

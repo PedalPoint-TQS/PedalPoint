@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { rolesOf } from './roles';
 
 // The JWT lives in React state, mirrored to sessionStorage so a page reload keeps the session.
 // sessionStorage is cleared when the tab closes; nothing is written to localStorage or cookies.
@@ -6,6 +7,8 @@ const TOKEN_KEY = 'pedalpoint.token';
 
 interface AuthContextValue {
   token: string | null;
+  /** The roles in the token (the "roles" claim); only used to choose what the UI shows. */
+  roles: string[];
   logIn: (token: string) => void;
   logOut: () => void;
 }
@@ -25,7 +28,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
   }, []);
 
-  const value = useMemo(() => ({ token, logIn, logOut }), [token, logIn, logOut]);
+  const value = useMemo(
+    () => ({ token, roles: rolesOf(token), logIn, logOut }),
+    [token, logIn, logOut],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

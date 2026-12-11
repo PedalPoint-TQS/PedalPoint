@@ -88,3 +88,6 @@ jobs:
           PEDALPOINT_JWT_SECRET: ${{ secrets.PEDALPOINT_JWT_SECRET }}
           PEDALPOINT_ADMIN_EMAIL: ${{ secrets.PEDALPOINT_ADMIN_EMAIL }}
           PEDALPOINT_ADMIN_PASSWORD: ${{ secrets.PEDALPOINT_ADMIN_PASSWORD }}
+          # demo data (PDP-53): loaded only when the secret is set
+          PEDALPOINT_DEMO_ENABLED: ${{ secrets.PEDALPOINT_DEMO_PASSWORD != '' }}
+          PEDALPOINT_DEMO_PASSWORD: ${{ secrets.PEDALPOINT_DEMO_PASSWORD }}

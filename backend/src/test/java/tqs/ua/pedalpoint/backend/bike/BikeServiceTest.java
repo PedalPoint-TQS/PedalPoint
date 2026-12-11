@@ -14,6 +14,8 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,6 +50,7 @@ class BikeServiceTest {
         bikeService = new BikeService(bikeRepository, hubRepository, usageRules);
     }
 
+    @Requirement("PDP-20")
     @Test
     void findAvailableAtHub_withoutType_asksForAvailableBikesAboveMinimumBattery() {
         Hub hub = new Hub("Residências", 20);
@@ -65,6 +68,7 @@ class BikeServiceTest {
                         anyLong(), any(), any(), anyInt());
     }
 
+    @Requirement("PDP-20")
     @Test
     void findAvailableAtHub_withType_filtersByThatType() {
         when(hubRepository.existsById(HUB_ID)).thenReturn(true);
@@ -79,6 +83,7 @@ class BikeServiceTest {
                         HUB_ID, BikeType.CARGO_E_BIKE, BikeState.AVAILABLE, MIN_BATTERY);
     }
 
+    @Requirement("PDP-20")
     @Test
     void findAvailableAtHub_unknownHub_throwsHubNotFound() {
         when(hubRepository.existsById(99L)).thenReturn(false);

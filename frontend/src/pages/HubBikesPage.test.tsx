@@ -31,8 +31,8 @@ describe('Hub e-bikes page', () => {
     const cargo = screen.getByRole('region', { name: 'Cargo e-bikes (1)' });
     const eBikeItems = within(eBikes).getAllByRole('listitem');
     expect(eBikeItems.map((li) => li.textContent)).toEqual([
-      'EB-001 · battery 90%',
-      'EB-002 · battery 40%',
+      'EB-001 · battery 90% Unlock',
+      'EB-002 · battery 40% Unlock',
     ]);
     expect(within(cargo).getAllByRole('listitem')).toHaveLength(1);
     expect(cargo).toHaveTextContent('CG-001 · battery 80%');

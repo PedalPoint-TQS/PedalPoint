@@ -63,7 +63,7 @@ public class TelemetrySteps {
     }
 
     // order after AvailableBikesSteps.cleanFleet (default order 10000), which deletes every e-bike
-    @Before(value = "@US-20 or @US-21 or @US-07", order = 20_000)
+    @Before(value = "@US-20 or @US-21 or @US-07 or @US-39 or @US-12", order = 20_000)
     public void startScenario() throws Exception {
         published = false;
         attach(MqttTelemetryAdapter.class, adapterLog);
@@ -75,7 +75,7 @@ public class TelemetrySteps {
         publisher.connect();
     }
 
-    @After(value = "@US-20 or @US-21 or @US-07", order = 20_000)
+    @After(value = "@US-20 or @US-21 or @US-07 or @US-39 or @US-12", order = 20_000)
     public void endScenario() throws Exception {
         publisher.disconnect();
         publisher.close();
@@ -108,7 +108,11 @@ public class TelemetrySteps {
 
     @When("the telemetry source publishes for {string}:")
     public void theTelemetrySourcePublishesFor(String code, DataTable table) throws Exception {
-        Map<String, String> row = table.asMaps().get(0);
+        publishFor(code, table.asMaps().get(0));
+    }
+
+    /** Publishes one reading (keys battery, hub, lock, faultCode) and waits until it is processed; for other steps. */
+    public void publishFor(String code, Map<String, String> row) throws Exception {
         publish(code, json(row));
     }
 

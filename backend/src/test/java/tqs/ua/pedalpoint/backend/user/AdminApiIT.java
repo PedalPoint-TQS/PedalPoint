@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -85,6 +87,7 @@ class AdminApiIT {
 
     // --- 401 / 403 ---
 
+    @Requirement("PDP-36")
     @Test
     void listUsers_withoutToken_returns401AsProblemDetail() throws Exception {
         mvc.perform(get("/api/admin/users"))
@@ -95,6 +98,7 @@ class AdminApiIT {
                 .andExpect(jsonPath("$.instance").value("/api/admin/users"));
     }
 
+    @Requirement("PDP-36")
     @Test
     void listUsers_withInvalidToken_returns401() throws Exception {
         mvc.perform(get("/api/admin/users").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
@@ -102,6 +106,7 @@ class AdminApiIT {
                 .andExpect(jsonPath("$.status").value(401));
     }
 
+    @Requirement("PDP-36")
     @Test
     void listUsers_withUserRole_returns403AsProblemDetail() throws Exception {
         mvc.perform(get("/api/admin/users").header(HttpHeaders.AUTHORIZATION, tokenWithRole(Role.USER)))
@@ -111,6 +116,7 @@ class AdminApiIT {
     }
 
     /** Role rules by path. A role that passes gets 404 (no endpoint there yet), one that does not gets 403. */
+    @Requirement("PDP-36")
     @ParameterizedTest(name = "{1} on {0} -> {2}")
     @CsvSource({
             "/api/admin/users,       OPERATOR,       403",
@@ -133,6 +139,7 @@ class AdminApiIT {
                 .andExpect(status().is(expectedStatus));
     }
 
+    @Requirement("PDP-36")
     @Test
     void publicEndpoints_stayPublic() throws Exception {
         mvc.perform(get("/api/hubs")).andExpect(status().isOk());
@@ -140,6 +147,7 @@ class AdminApiIT {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
     }
 
+    @Requirement("PDP-36")
     @Test
     void apiDocs_documentTheAdminEndpointsWithBearerAuth() throws Exception {
         mvc.perform(get("/v3/api-docs"))
@@ -152,6 +160,7 @@ class AdminApiIT {
 
     // --- 200 ---
 
+    @Requirement("PDP-36")
     @Test
     void listUsers_asBootstrappedAdmin_returnsAccountsWithoutPasswordHash() throws Exception {
         account("ana@ua.pt", Role.USER);
@@ -165,6 +174,7 @@ class AdminApiIT {
                 .andExpect(content().string(not(containsString("$2"))));
     }
 
+    @Requirement("PDP-36")
     @Test
     void changeRole_asAdmin_updatesTheRoleAndTheNextTokenHasIt() throws Exception {
         AppUser rui = account("rui@ua.pt", Role.USER);
@@ -183,6 +193,7 @@ class AdminApiIT {
 
     // --- 404 / 400 ---
 
+    @Requirement("PDP-36")
     @Test
     void changeRole_unknownUser_returns404() throws Exception {
         mvc.perform(patch("/api/admin/users/{id}/role", 999_999)
@@ -192,6 +203,7 @@ class AdminApiIT {
                 .andExpect(jsonPath("$.detail").value("User 999999 not found"));
     }
 
+    @Requirement("PDP-36")
     @Test
     void changeRole_unknownRole_returns400() throws Exception {
         AppUser rui = account("rui@ua.pt", Role.USER);
@@ -204,6 +216,7 @@ class AdminApiIT {
         assertThat(userRepository.findByEmail("rui@ua.pt").orElseThrow().getRole()).isEqualTo(Role.USER);
     }
 
+    @Requirement("PDP-36")
     @Test
     void changeRole_withoutAdminRole_returns403AndChangesNothing() throws Exception {
         AppUser rui = account("rui@ua.pt", Role.USER);

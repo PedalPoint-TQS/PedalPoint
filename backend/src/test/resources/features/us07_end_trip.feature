@@ -15,6 +15,7 @@ Feature: End a trip at a hub
     And I am logged in as "tiago@ua.pt" with role "USER"
     And I have an active trip on the e-bike "EB-001" that started at hub "Residências"
 
+  @TEST_PDP-68
   Scenario: End the trip at a hub with free docks
     Given the telemetry source publishes for "EB-001":
       | battery | hub        | lock   | faultCode |
@@ -24,6 +25,7 @@ Feature: End a trip at a hub
     Then the trip ends at hub "Biblioteca" at "2026-12-07 09:20"
     And the e-bike "EB-001" has state "AVAILABLE" at hub "Biblioteca"
 
+  @TEST_PDP-67
   Scenario Outline: An e-bike below the minimum battery is charging at the end of the trip
     Given the telemetry source publishes for "EB-001":
       | battery   | hub        | lock   | faultCode |
@@ -37,11 +39,13 @@ Feature: End a trip at a hub
       | 20      | AVAILABLE |
       | 19      | CHARGING  |
 
+  @TEST_PDP-71
   Scenario: The trip continues when the battery drops below the minimum
     When the telemetry source publishes battery 10% for "EB-001"
     Then the e-bike "EB-001" has state "IN_USE"
     And my trip is still active
 
+  @TEST_PDP-72
   Scenario: A full hub suggests the nearest hub with free docks
     Given the hub "Física" has 2 parked e-bikes
     And the telemetry source publishes for "EB-001":
@@ -52,6 +56,7 @@ Feature: End a trip at a hub
     And the hub "Biblioteca" is suggested
     And my trip is still active
 
+  @TEST_PDP-69
   Scenario: Retired e-bikes do not take a dock
     Given the hub "Física" has 1 parked e-bikes
     And the e-bike "EB-050" of type "E_BIKE" is at hub "Física" with state "RETIRED" and battery 90%
@@ -61,6 +66,7 @@ Feature: End a trip at a hub
     When I end my trip
     Then the trip ends at hub "Física" at "2026-12-07 09:00"
 
+  @TEST_PDP-70
   Scenario: The e-bike must be locked
     Given the telemetry source publishes for "EB-001":
       | battery | hub        | lock     | faultCode |
@@ -69,6 +75,7 @@ Feature: End a trip at a hub
     Then the end of the trip is rejected with the message "Lock the e-bike at a hub to end the trip"
     And my trip is still active
 
+  @TEST_PDP-65
   Scenario: A trip cannot end outside a hub
     Given the telemetry source publishes for "EB-001":
       | battery | hub | lock   | faultCode |
@@ -77,6 +84,7 @@ Feature: End a trip at a hub
     Then the end of the trip is rejected with the message "Lock the e-bike at a hub to end the trip"
     And my trip is still active
 
+  @TEST_PDP-66
   Scenario: A user cannot end another user's trip
     Given "beatriz@ua.pt" has an active trip on the e-bike "EB-002"
     When I end the trip of "beatriz@ua.pt"

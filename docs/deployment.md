@@ -23,7 +23,7 @@ merge to main -> CI (lint, build, tests, quality gate) -> CD: publish -> images 
 | Host | `deti-tqs-21.ua.pt` (reachable from the university network or through its VPN) |
 | Resources | 2 CPUs, 3.7 GB RAM, 56 GB free disk, Ubuntu 24.04 |
 | Stack memory limits | db 256 MB, mosquitto 32 MB, backend 640 MB (heap 384 MB), simulator 128 MB, frontend 32 MB |
-| Published port | 80 (web UI); the API is reached through Nginx at `/api`. The database and the broker are not published. |
+| Published port | 80 (web UI); the API is reached through Nginx at `/api`, and its documentation at `/swagger-ui.html` (Swagger UI) and `/v3/api-docs` (OpenAPI). The database and the broker are not published. |
 
 ## One-time setup
 
@@ -66,6 +66,7 @@ Check the architecture with `uname -m`: `x86_64` is what `cd.yml` builds (`linux
 | `POSTGRES_PASSWORD` | a random password, for example `openssl rand -base64 24` |
 | `PEDALPOINT_JWT_SECRET` | at least 32 bytes, for example `openssl rand -base64 48` |
 | `PEDALPOINT_ADMIN_EMAIL`, `PEDALPOINT_ADMIN_PASSWORD` | optional: the first admin account (created at startup if it does not exist) |
+| `PEDALPOINT_DEMO_PASSWORD` | optional: 8 to 72 characters; turns on the demo data (see below) and is the password of its accounts |
 
 The database keeps the password it was created with. Changing `POSTGRES_PASSWORD` later needs the volume to be
 recreated (`docker volume rm pedalpoint_db-data`, which deletes the data).
@@ -76,11 +77,29 @@ recreated (`docker volume rm pedalpoint_db-data`, which deletes the data).
 *Require approval for all external contributors*.
 Do not use the runner (`runs-on: [self-hosted, ...]`) in any workflow that runs for pull requests.
 
+## Demo data (PDP-53)
+
+With the secret `PEDALPOINT_DEMO_PASSWORD` set, the backend adds representative synthetic data at startup
+(`demo/DemoDataService`). It only adds what is missing and never changes or deletes existing rows, so it runs at every
+deployment. Without the secret nothing is added.
+
+| What | Content |
+|---|---|
+| Hubs | the 3 of the Flyway seed plus `Pavilhão Multiusos` and `Campus de Santiago` (30 docks each) |
+| E-bikes | 60 available (50 e-bikes, 10 cargo e-bikes, battery 60-100 %, all five hubs, free docks left at each) plus one `CHARGING`, one `MAINTENANCE` and one `RETIRED` (`PP-E901` to `PP-E903`) |
+| Accounts | `demo-operator@ua.pt`, `demo-technician@ua.pt`, `demo-manager@ua.pt`, `demo-client@ua.pt` (one per role) and `load-01@ua.pt` to `load-50@ua.pt` (one per virtual user of the k6 test, PDP-55); all with the demo password |
+| History | 6 ended trips of `demo-client@ua.pt` between hubs, in the last 6 days |
+
+The added e-bikes are in the simulator's fleet only while `SIMULATOR_DEMO_FLEET` is on (the compose file turns it on with the demo data); otherwise they get no telemetry.
+The k6 load test (`docs/load-testing.md`) uses the accounts `load-NN@ua.pt`, and needs the simulator to report the added e-bikes to end its trips.
+To reset the data, remove the volume (`docker volume rm pedalpoint_db-data`; it deletes everything) and deploy again.
+
 ## First deployment and check
 
 1. *Actions -> CD -> Run workflow* on `main`, or merge a pull request.
 2. Wait for the `deploy` job to finish. It ends with `Deployment of <sha> succeeded`.
 3. From the university network: open `http://deti-tqs-21.ua.pt/`, or `curl http://deti-tqs-21.ua.pt/api/hubs`.
+4. The API documentation: open `http://deti-tqs-21.ua.pt/swagger-ui.html`. The page and `/v3/api-docs` are public (the protected endpoints still need a token: log in with `POST /api/auth/login`, press *Authorize* and paste it). The smoke test of every deployment checks both.
 
 ## Operations
 

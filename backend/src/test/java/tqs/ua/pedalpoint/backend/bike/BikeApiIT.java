@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +46,7 @@ class BikeApiIT {
         hub = hubRepository.findByName("Biblioteca").orElseThrow();
     }
 
+    @Requirement("PDP-20")
     @Test
     void listBikes_returnsOnlyAvailableBikesWithEnoughBattery_mostChargedFirst() throws Exception {
         bikeRepository.save(new Bike("IT-001", BikeType.E_BIKE, BikeState.AVAILABLE, 40, hub));
@@ -60,6 +63,7 @@ class BikeApiIT {
                 .andExpect(jsonPath("$[1].code").value("IT-001"));
     }
 
+    @Requirement("PDP-20")
     @Test
     void listBikes_filteredByType() throws Exception {
         bikeRepository.save(new Bike("IT-010", BikeType.E_BIKE, BikeState.AVAILABLE, 80, hub));
@@ -71,12 +75,14 @@ class BikeApiIT {
                 .andExpect(jsonPath("$[0].code").value("IT-010"));
     }
 
+    @Requirement("PDP-20")
     @Test
     void listBikes_unknownHub_returns404() throws Exception {
         mvc.perform(get("/api/hubs/{id}/bikes", 999_999))
                 .andExpect(status().isNotFound());
     }
 
+    @Requirement("PDP-20")
     @Test
     void listBikes_unknownType_returns400() throws Exception {
         mvc.perform(get("/api/hubs/{id}/bikes", hub.getId()).param("type", "SCOOTER"))
