@@ -20,7 +20,12 @@ describe('index.css', () => {
     };
     mockApi((url) => ({
       status: 200,
-      body: url === '/api/hubs' ? [{ id: 1, name: 'Reitoria', capacity: 10 }] : [bike],
+      body:
+        url === '/api/hubs'
+          ? [{ id: 1, name: 'Reitoria', capacity: 10 }]
+          : url.startsWith('/api/operator/tickets')
+            ? []
+            : [bike],
     }));
     renderApp('/operator', fakeJwt(['OPERATOR']));
     const table = await screen.findByRole('table', { name: 'E-bikes' });

@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ApiError,
   errorMessage,
+  assignTicket,
   getFleet,
   getHubs,
+  getTickets,
   reactivateBike,
   registerBike,
   retireBike,
@@ -12,13 +14,15 @@ import {
   type FleetBike,
   type FleetFilter,
   type Hub,
+  type Ticket,
 } from '../api';
 import { useAuth } from '../auth';
 import { TYPE_ORDER, typeName } from '../bikes';
 import { canManageFleet } from '../roles';
+import { NO_ACCESS, ticketError } from '../tickets';
 import { useApi, useApiAction } from '../useApi';
+import { OpenTicketForm, OpenTickets } from './MaintenanceTickets';
 
-const NO_ACCESS = 'You do not have access to this page';
 const CODE_REQUIRED = 'Enter the e-bike code';
 const CODE_TOO_LONG = 'The code can have at most 20 characters';
 const BATTERY_RANGE = 'The battery must be a whole number from 0 to 100';
@@ -27,6 +31,7 @@ const HUBS_FAILED = 'Could not load the hubs.';
 const REGISTER_FAILED = 'Could not register the e-bike. Please try again.';
 const RETIRE_FAILED = 'Could not retire the e-bike. Please try again.';
 const REACTIVATE_FAILED = 'Could not reactivate the e-bike. Please try again.';
+const ASSIGN_FAILED = 'Could not assign the ticket. Please try again.';
 /** Same limit as the backend (RegisterBikeRequest). */
 const MAX_CODE_LENGTH = 20;
 
@@ -59,7 +64,7 @@ function actionError(e: unknown, generic: string): string {
   return errorMessage(e, generic);
 }
 
-/** Operator page (PDP-51): the fleet with its filters, the register form and the tickets to come. */
+/** Operator page (PDP-51, PDP-468): the fleet with its filters, the register form and the open tickets. */
 export function OperatorPage() {
   const { roles } = useAuth();
   if (!canManageFleet(roles)) {
@@ -82,10 +87,11 @@ function NoAccess() {
 function FleetManagement() {
   const run = useApiAction();
   const [filter, setFilter] = useState<FleetFilter>({});
-  // bumped after an action, so the list is loaded again
+  // bumped after an action, so the lists are loaded again (a ticket changes the e-bike's state)
   const [version, setVersion] = useState(0);
   const hubs = useApi(getHubs, []);
   const fleet = useApi((token) => getFleet(filter, token), [filter.hubId, filter.state, version]);
+  const tickets = useApi((token) => getTickets('OPEN', token), [version]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,7 +109,11 @@ function FleetManagement() {
     return <NoAccess />;
   }
 
-  async function act(call: () => Promise<string>, generic: string) {
+  async function act(
+    call: () => Promise<string>,
+    generic: string,
+    describe: (e: unknown, generic: string) => string = actionError,
+  ) {
     setError(null);
     setMessage(null);
     setBusy(true);
@@ -111,7 +121,7 @@ function FleetManagement() {
       setMessage(await call());
       setVersion((v) => v + 1);
     } catch (e) {
-      setError(actionError(e, generic));
+      setError(describe(e, generic));
     } finally {
       setBusy(false);
     }
@@ -134,6 +144,27 @@ function FleetManagement() {
     setMessage(`${bike.code} registered at ${bike.hub}.`);
     // the filters are cleared, so the new e-bike is in the list
     setFilter({});
+    setVersion((v) => v + 1);
+  }
+
+  const assign = (ticket: Ticket, technicianEmail: string) =>
+    act(
+      async () => {
+        await run((token) => assignTicket(ticket.id, technicianEmail, token));
+        return `Ticket ${ticket.id} (${ticket.bikeCode}) assigned to ${technicianEmail}.`;
+      },
+      ASSIGN_FAILED,
+      ticketError,
+    );
+
+  function invalidAssignment(text: string) {
+    setMessage(null);
+    setError(text);
+  }
+
+  function opened(ticket: Ticket) {
+    setError(null);
+    setMessage(`Ticket ${ticket.id} opened for ${ticket.bikeCode}.`);
     setVersion((v) => v + 1);
   }
 
@@ -259,7 +290,13 @@ function FleetManagement() {
 
       <section aria-labelledby="tickets-heading" id="maintenance-tickets">
         <h2 id="tickets-heading">Maintenance tickets</h2>
-        <p className="muted">Open maintenance tickets will appear here.</p>
+        <OpenTickets
+          tickets={tickets}
+          busy={busy}
+          onAssign={assign}
+          onInvalid={invalidAssignment}
+        />
+        <OpenTicketForm onOpened={opened} />
       </section>
     </section>
   );
