@@ -1,12 +1,12 @@
-# @wip until the step definitions of PDP-460 exist.
-@epic-9 @US-33 @PDP-460 @wip
+@epic-9 @US-33 @PDP-460
 Feature: Business KPIs for the university manager
   As the university manager
   I want to see the service KPIs for a period
   So that I can check the SLA
 
   The period goes from the start of "from" to the end of "to" (UTC, the zone of the application clock) and is cut at
-  the current time. Rates are between 0 and 1 with 3 decimals; the mean time to repair has 1 decimal.
+  the current time. Rates are between 0 and 1 with 3 decimals; the mean time to repair has 1 decimal. A rate is null
+  without time in service and the mean time to repair is null without tickets closed in the period.
 
   Background:
     Given the availability target of the SLA is 90%
@@ -78,14 +78,14 @@ Feature: Business KPIs for the university manager
     Then the KPIs are:
       | meanTimeToRepairHours | 14.2 |
 
-  Scenario: A period without data returns zeros
+  Scenario: A period without data has no rates and lists its days with zero trips
     When I request the KPIs from "2026-10-01" to "2026-10-02"
     Then the response status is 200
     And the KPIs are:
-      | utilizationRate       | 0.000 |
-      | availabilityRate      | 0.000 |
+      | utilizationRate       | null  |
+      | availabilityRate      | null  |
       | availabilityTarget    | 0.900 |
-      | meanTimeToRepairHours | 0.0   |
+      | meanTimeToRepairHours | null  |
     And the trips per day are:
       | date       | count |
       | 2026-10-01 | 0     |
@@ -95,6 +95,13 @@ Feature: Business KPIs for the university manager
     When I request the KPIs from "2026-12-03" to "2026-12-01"
     Then the response status is 400
     And the response contains "The start of the period cannot be after its end"
+
+  Scenario: The period cannot be longer than 366 days
+    When I request the KPIs from "2025-12-10" to "2026-12-10"
+    Then the response status is 200
+    When I request the KPIs from "2025-12-09" to "2026-12-10"
+    Then the response status is 400
+    And the response contains "The period cannot be longer than 366 days"
 
   Scenario Outline: Only the university manager and the admin can see the KPIs
     Given I am logged in as "<email>" with role "<role>"
