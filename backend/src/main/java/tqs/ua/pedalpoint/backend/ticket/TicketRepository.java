@@ -1,5 +1,6 @@
 package tqs.ua.pedalpoint.backend.ticket;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -24,4 +25,7 @@ public interface TicketRepository extends JpaRepository<MaintenanceTicket, Long>
 
     /** Other tickets of the e-bike still in the status; the e-bike leaves MAINTENANCE when none is open (R19). */
     boolean existsByBikeIdAndStatusAndIdNot(Long bikeId, TicketStatus status, Long id);
+
+    /** Tickets closed in [start, end), for the mean time to repair (PDP-460). */
+    List<MaintenanceTicket> findByClosedAtGreaterThanEqualAndClosedAtLessThan(Instant start, Instant end);
 }
