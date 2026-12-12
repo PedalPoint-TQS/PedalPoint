@@ -3,8 +3,11 @@ import { useNavigate } from 'react-router';
 import { ApiError } from './api';
 import { useAuth } from './auth';
 
+/** `detail` is the backend's problem detail of a failed call, when it has one (e.g. a 400). */
 export type Load<T> =
-  { status: 'loading' } | { status: 'error'; httpStatus?: number } | { status: 'ok'; data: T };
+  | { status: 'loading' }
+  | { status: 'error'; httpStatus?: number; detail?: string }
+  | { status: 'ok'; data: T };
 
 type Settled<T> = { key: string; result: Exclude<Load<T>, { status: 'loading' }> };
 
@@ -33,7 +36,8 @@ export function useApi<T>(call: (token: string | null) => Promise<T>, deps: unkn
           return;
         }
         const httpStatus = e instanceof ApiError ? e.status : undefined;
-        setSettled({ key, result: { status: 'error', httpStatus } });
+        const detail = e instanceof ApiError ? e.problem?.detail : undefined;
+        setSettled({ key, result: { status: 'error', httpStatus, detail } });
       },
     );
     return () => {

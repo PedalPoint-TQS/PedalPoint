@@ -73,3 +73,37 @@ button {
   border-bottom: 1px solid #ddd;
   text-align: left;
 }
+/* backoffice page only (PDP-461) */
+.backoffice-page fieldset {
+  display: grid;
+  gap: 0.5rem;
+}
+.backoffice-page .field {
+  display: grid;
+  gap: 0.2rem;
+}
+.backoffice-page table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.backoffice-page caption {
+  text-align: left;
+  font-weight: 700;
+}
+.backoffice-page th,
+.backoffice-page td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+}
+.backoffice-page td input {
+  width: 5rem;
+}
+.backoffice-page dd {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+/* below the SLA target: said in words too ("Below the target"), not only by the colour */
+.backoffice-page .below-target {
+  color: #b00020;
+}

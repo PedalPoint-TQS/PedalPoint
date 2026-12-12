@@ -238,3 +238,67 @@ export function retireBike(id: number, token: string | null): Promise<FleetBike>
 export function reactivateBike(id: number, token: string | null): Promise<FleetBike> {
   return request<FleetBike>(`/api/operator/bikes/${id}/reactivate`, sendJson('POST'), token);
 }
+
+/** The rules of use (GET/PUT /api/client/usage-rules); every field is required on PUT. */
+export interface UsageRules {
+  maxTripDurationMinutes: number;
+  maxBookingAdvanceDays: number;
+  bookingGraceMinutes: number;
+  minBatteryToUse: number;
+  maxActiveBookings: number;
+}
+
+/** GET /api/client/usage-rules: the rules in force; CLIENT_MANAGER or ADMIN (403 otherwise). */
+export function getUsageRules(token: string | null): Promise<UsageRules> {
+  return request<UsageRules>('/api/client/usage-rules', {}, token);
+}
+
+/** PUT /api/client/usage-rules: 200 with the rules now in force; 400 with the reason in `detail`. */
+export function updateUsageRules(rules: UsageRules, token: string | null): Promise<UsageRules> {
+  return request<UsageRules>('/api/client/usage-rules', sendJson('PUT', rules), token);
+}
+
+/** PUT /api/client/hubs/{id}/capacity (PDP-477): 400 not above 0, 404 unknown hub, 409 below its e-bikes. */
+export function updateHubCapacity(
+  id: number,
+  capacity: number,
+  token: string | null,
+): Promise<Hub> {
+  return request<Hub>(`/api/client/hubs/${id}/capacity`, sendJson('PUT', { capacity }), token);
+}
+
+export interface DayTrips {
+  /** YYYY-MM-DD */
+  date: string;
+  count: number;
+}
+
+/** The business KPIs of a period (GET /api/client/kpis). Rates are fractions from 0 to 1. */
+export interface Kpis {
+  /** Null without time in service in the period. */
+  utilizationRate: number | null;
+  availabilityRate: number | null;
+  availabilityTarget: number;
+  tripsPerDay: DayTrips[];
+  /** Null when no ticket was closed in the period. */
+  meanTimeToRepairHours: number | null;
+}
+
+/** GET /api/client/kpis: `from` and `to` are YYYY-MM-DD, both included; 400 with the reason in `detail`. */
+export function getKpis(from: string, to: string, token: string | null): Promise<Kpis> {
+  const query = new URLSearchParams({ from, to });
+  return request<Kpis>(`/api/client/kpis?${query.toString()}`, {}, token);
+}
+
+/** The technical metrics (GET /api/client/metrics, PDP-465); null when there is no measure yet. */
+export interface Metrics {
+  apiLatencyP95Ms: number | null;
+  /** Fraction of the API responses that are errors, from 0 to 1. */
+  errorRate: number | null;
+  telemetryLagP95Seconds: number | null;
+}
+
+/** GET /api/client/metrics (PDP-465). */
+export function getMetrics(token: string | null): Promise<Metrics> {
+  return request<Metrics>('/api/client/metrics', {}, token);
+}

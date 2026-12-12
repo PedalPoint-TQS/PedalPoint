@@ -19,3 +19,8 @@ export function rolesOf(token: string | null): string[] {
 export function canManageFleet(roles: string[]): boolean {
   return roles.includes('OPERATOR') || roles.includes('ADMIN');
 }
+
+/** The university manager and admins manage the service (the backend allows /api/client/** to both). */
+export function canManageService(roles: string[]): boolean {
+  return roles.includes('CLIENT_MANAGER') || roles.includes('ADMIN');
+}
