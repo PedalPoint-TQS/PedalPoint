@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { localDateTime, newUserLoggedIn, openHub } from './support';
+import { localDateTime, logIn, newUserLoggedIn, openHub } from './support';
 
 // PDP-61: axe checks the pages against WCAG 2.1 A and AA. A serious or critical violation fails the test;
 // every violation found (also minor and moderate) is attached to the report as axe-<page>.json.
@@ -71,5 +71,22 @@ test.describe('Accessibility (axe)', () => {
       .getByRole('button', { name: /^Cancel the booking/ })
       .click();
     await expect(page.locator('#activity-message')).toHaveText('Booking cancelled.');
+  });
+
+  // PDP-461: needs the demo data (PDP-53), which creates demo-manager@ua.pt with the role CLIENT_MANAGER
+  test('backoffice page of the university manager', async ({ page }, testInfo) => {
+    const password = process.env.E2E_MANAGER_PASSWORD;
+    test.skip(!password, 'needs the demo data: E2E_MANAGER_PASSWORD is the demo password');
+    await page.goto('/login');
+    await logIn(page, 'demo-manager@ua.pt', password);
+    await expect(page).toHaveURL(/\/hubs$/);
+    await page.locator('#nav-backoffice').click();
+    await expect(page.locator('#rules-form')).toBeVisible();
+    await expect(page.locator('#capacity-table')).toBeVisible();
+    await expect(page.locator('#kpi-values')).toBeVisible();
+    // the metrics or the message of their section, whatever the backend answers (PDP-465)
+    await expect(page.locator('#metrics').locator('dl, [role="alert"]')).toBeVisible();
+
+    await expectNoSeriousViolations(page, testInfo, 'backoffice');
   });
 });

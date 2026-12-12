@@ -54,6 +54,9 @@ pedalpoint:
   tickets:
     critical-deadline: 24h
     normal-deadline: 72h
+  # SLA of the contract (R21): share of the time in service outside MAINTENANCE (decision of the PO, 26/11)
+  sla:
+    availability-target: 0.90
   # Representative data for a shared environment (PDP-53): off by default, the deployment turns it on.
   # The password is shared by the demo accounts (demo-*@ua.pt) and the load-test accounts (load-NN@ua.pt).
   demo:
