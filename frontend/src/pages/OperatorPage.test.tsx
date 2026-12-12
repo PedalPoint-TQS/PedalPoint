@@ -58,6 +58,9 @@ function fakeFleet(override?: (method: string, url: string, body: unknown) => Re
     if (overridden) return overridden;
 
     if (method === 'GET' && url === '/api/hubs') return { status: 200, body: HUBS };
+    // the tickets section (PDP-468) is tested in MaintenanceTickets.test.tsx
+    if (method === 'GET' && url.startsWith('/api/operator/tickets'))
+      return { status: 200, body: [] };
     const [path, search = ''] = url.split('?');
     if (method === 'GET' && path === '/api/operator/bikes') {
       const query = new URLSearchParams(search);
@@ -310,12 +313,13 @@ describe('Fleet list', () => {
     expect(sessionStorage.getItem('pedalpoint.token')).toBeNull();
   });
 
-  it('has a placeholder for the maintenance tickets', async () => {
+  it('has a section for the maintenance tickets instead of the placeholder', async () => {
     fakeFleet();
     await openFleet();
 
     const tickets = screen.getByRole('region', { name: 'Maintenance tickets' });
-    expect(tickets).toHaveTextContent('Open maintenance tickets will appear here.');
+    expect(await within(tickets).findByText('No open tickets.')).toBeInTheDocument();
+    expect(tickets).not.toHaveTextContent('will appear here');
   });
 });
 
@@ -374,7 +378,10 @@ describe('Retire and reactivate', () => {
       hubId: state === 'IN_USE' ? null : 1,
       hub: state === 'IN_USE' ? null : 'Reitoria',
     };
-    return mockApi((url) => ({ status: 200, body: url === '/api/hubs' ? HUBS : [bike] }));
+    return mockApi((url) => ({
+      status: 200,
+      body: url === '/api/hubs' ? HUBS : url.startsWith('/api/operator/tickets') ? [] : [bike],
+    }));
   }
 
   it.each([['AVAILABLE'], ['CHARGING'], ['MAINTENANCE']] as [BikeState][])(
