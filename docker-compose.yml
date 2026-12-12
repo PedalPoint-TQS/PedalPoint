@@ -41,6 +41,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-pp}
       PEDALPOINT_TELEMETRY_MQTT_ENABLED: "true"
       PEDALPOINT_TELEMETRY_MQTT_BROKER_URL: tcp://mosquitto:1883
+      # demo data (PDP-53): off by default; the E2E workflow turns it on to log in as demo-manager@ua.pt (PDP-461)
+      PEDALPOINT_DEMO_ENABLED: ${PEDALPOINT_DEMO_ENABLED:-false}
+      PEDALPOINT_DEMO_PASSWORD: ${PEDALPOINT_DEMO_PASSWORD:-}
     ports:
       - "8080:8080"
 

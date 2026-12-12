@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate } from 'react-router';
 import { useAuth } from './auth';
-import { canManageFleet, isTechnician } from './roles';
+import { canManageFleet, canManageService, isTechnician } from './roles';
 
 /** Header with the log out button, shown on the pages that need login. */
 export function Layout() {
@@ -38,6 +38,14 @@ export function Layout() {
               {' '}
               <Link to="/technician" id="nav-tickets">
                 My tickets
+              </Link>
+            </>
+          )}
+          {canManageService(roles) && (
+            <>
+              {' '}
+              <Link to="/backoffice" id="nav-backoffice">
+                Backoffice
               </Link>
             </>
           )}

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, formatEuros, localInputToIso } from './format';
+import {
+  formatDay,
+  formatDuration,
+  formatEuros,
+  formatPercent,
+  localDate,
+  localInputToIso,
+} from './format';
 
 describe('formatDuration', () => {
   it.each([
@@ -32,5 +39,28 @@ describe('formatEuros', () => {
     [1234.5, '€1,234.50'],
   ])('%s → %s', (amount, expected) => {
     expect(formatEuros(amount)).toBe(expected);
+  });
+});
+
+describe('formatDay', () => {
+  it('shows the calendar day, whatever the time zone of the browser', () => {
+    expect(formatDay('2026-12-01')).toBe('1 Dec 2026');
+  });
+});
+
+describe('formatPercent', () => {
+  it.each([
+    [0.117, '11.7%'],
+    [0.9, '90.0%'],
+    [1, '100.0%'],
+    [0, '0.0%'],
+  ])('%s → %s', (fraction, expected) => {
+    expect(formatPercent(fraction)).toBe(expected);
+  });
+});
+
+describe('localDate', () => {
+  it('gives the local date as YYYY-MM-DD', () => {
+    expect(localDate(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
   });
 });
