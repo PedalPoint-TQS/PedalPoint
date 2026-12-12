@@ -132,10 +132,8 @@ public class FleetService {
         if (!hasFreeDock(bike.getHub())) {
             throw new FleetRejectedException(HUB_FULL);
         }
-        bike.reactivate(usageRules.minBatteryToUse());
-        if (ticketRepository.existsByBikeIdAndStatus(bike.getId(), TicketStatus.OPEN)) {
-            bike.startMaintenance();
-        }
+        boolean hasOpenTicket = ticketRepository.existsByBikeIdAndStatus(bike.getId(), TicketStatus.OPEN);
+        bike.reactivate(usageRules.minBatteryToUse(), hasOpenTicket);
         return FleetBikeDto.from(bike);
     }
 
