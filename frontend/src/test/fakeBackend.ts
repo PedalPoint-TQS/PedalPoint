@@ -1,4 +1,4 @@
-import type { Bike, Booking, Hub, Trip } from '../api';
+import type { Bike, Booking, Charge, Hub, Trip } from '../api';
 import { mockApi } from './utils';
 
 type Reply = { status: number; body?: unknown };
@@ -14,6 +14,7 @@ export function fakeBackend(options: {
   bikes: Record<number, Bike[]>;
   bookings?: Booking[];
   trips?: Trip[];
+  charges?: Charge[];
   now?: string;
   override?: (method: string, url: string, body: unknown) => Reply | undefined;
 }) {
@@ -63,6 +64,10 @@ export function fakeBackend(options: {
     }
     // in the order the test gave: the ordering is the real backend's job (TripServiceTest, TripApiIT)
     if (url === '/api/trips' && method === 'GET') return { status: 200, body: state.trips };
+    // the same for the charges (ChargeServiceTest)
+    if (url === '/api/me/charges' && method === 'GET') {
+      return { status: 200, body: options.charges ?? [] };
+    }
     if (url === '/api/trips' && method === 'POST') {
       const { bikeCode } = body as { bikeCode: string };
       const hubId = Number(

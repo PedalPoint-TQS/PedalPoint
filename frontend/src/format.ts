@@ -6,6 +6,13 @@ export function formatDateTime(iso: string): string {
   return DATE_TIME.format(new Date(iso));
 }
 
+const EUROS = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' });
+
+/** An amount in euros with two decimals: "€20.00". */
+export function formatEuros(amount: number): string {
+  return EUROS.format(amount);
+}
+
 /** Duration between two instants, rounded down to the minute: "45 min", "1 h 05 min". */
 export function formatDuration(startIso: string, endIso: string): string {
   const minutes = Math.max(0, Math.floor((Date.parse(endIso) - Date.parse(startIso)) / 60_000));
