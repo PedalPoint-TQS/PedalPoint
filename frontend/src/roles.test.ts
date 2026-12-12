@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canManageFleet, rolesOf } from './roles';
+import { canManageFleet, isTechnician, rolesOf } from './roles';
 import { fakeJwt } from './test/jwt';
 
 describe('rolesOf', () => {
@@ -32,5 +32,17 @@ describe('canManageFleet', () => {
     [[], false],
   ])('%j → %s', (roles, expected) => {
     expect(canManageFleet(roles)).toBe(expected);
+  });
+});
+
+describe('isTechnician', () => {
+  it.each([
+    [['TECHNICIAN'], true],
+    [['OPERATOR'], false],
+    [['ADMIN'], false],
+    [['USER'], false],
+    [[], false],
+  ])('%j → %s', (roles, expected) => {
+    expect(isTechnician(roles)).toBe(expected);
   });
 });
