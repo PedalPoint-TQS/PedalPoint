@@ -6,12 +6,14 @@ import {
   endTrip,
   errorMessage,
   getMyBookings,
+  getMyCharges,
   getMyTrips,
   type Booking,
+  type Charge,
   type Trip,
 } from '../api';
 import { typeName } from '../bikes';
-import { formatDateTime, formatDuration } from '../format';
+import { formatDateTime, formatDuration, formatEuros } from '../format';
 import { useApi, useApiAction, type Load } from '../useApi';
 
 /** What other pages pass to /activity in the navigation state. */
@@ -29,7 +31,18 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 
-/** "My activity": the active trips, the bookings and the past trips of the logged-in user. */
+const CHARGE_TYPES: Record<string, string> = {
+  DEPOSIT: 'Deposit',
+  OVERTIME: 'Overtime',
+};
+const CHARGE_STATUSES: Record<string, string> = {
+  HELD: 'Held',
+  RELEASED: 'Released',
+  CHARGED: 'Charged',
+  FAILED: 'Failed',
+};
+
+/** "My activity": the active trips, the bookings, the past trips and the charges of the logged-in user. */
 export function ActivityPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -38,6 +51,8 @@ export function ActivityPage() {
   const [version, setVersion] = useState(0);
   const trips = useApi(getMyTrips, [version]);
   const bookings = useApi(getMyBookings, [version]);
+  // ending a trip releases the deposit and may charge overtime: loaded again with the trips
+  const charges = useApi(getMyCharges, [version]);
   const [message, setMessage] = useState<string | null>(
     (location.state as ActivityState | null)?.message ?? null,
   );
@@ -186,6 +201,63 @@ export function ActivityPage() {
           </ul>
         )}
       </section>
+
+      <ChargeList charges={charges} trips={trips.status === 'ok' ? trips.data : []} />
+    </section>
+  );
+}
+
+/** The user's charges in the order of the API (the most recent first), each with its trip. */
+function ChargeList({ charges, trips }: { charges: Load<Charge[]>; trips: Trip[] }) {
+  // the trip as the user knows it (e-bike and start); its id when it is not in the list
+  function tripName(tripId: number | null): string {
+    if (tripId === null) return 'No trip';
+    const trip = trips.find((t) => t.id === tripId);
+    return trip ? `${trip.bikeCode}, ${formatDateTime(trip.startedAt)}` : `Trip ${tripId}`;
+  }
+
+  return (
+    <section aria-labelledby="charges-heading" id="charges">
+      <h2 id="charges-heading">Charges</h2>
+      {charges.status === 'loading' && <p role="status">Loading charges…</p>}
+      {charges.status === 'error' && (
+        <p role="alert" className="error">
+          Could not load your charges.
+        </p>
+      )}
+      {charges.status === 'ok' && charges.data.length === 0 && (
+        <p id="no-charges">You have no charges.</p>
+      )}
+      {charges.status === 'ok' && charges.data.length > 0 && (
+        <table id="charge-table" aria-labelledby="charges-heading">
+          <caption className="muted">Most recent first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Type</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Status</th>
+              <th scope="col">Trip</th>
+            </tr>
+          </thead>
+          <tbody>
+            {charges.data.map((charge) => (
+              <tr key={charge.id} data-testid={`charge-${charge.id}`}>
+                <th scope="row">{formatDateTime(charge.createdAt)}</th>
+                <td>
+                  {CHARGE_TYPES[charge.type] ?? charge.type}
+                  {typeof charge.overtimeMinutes === 'number' && ` (${charge.overtimeMinutes} min)`}
+                </td>
+                <td>{formatEuros(charge.amount)}</td>
+                <td data-testid={`charge-status-${charge.id}`} data-status={charge.status}>
+                  {CHARGE_STATUSES[charge.status] ?? charge.status}
+                </td>
+                <td>{tripName(charge.tripId)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

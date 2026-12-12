@@ -180,6 +180,29 @@ export function getMyTrips(token: string | null): Promise<Trip[]> {
   return request<Trip[]>('/api/trips', {}, token);
 }
 
+export type ChargeType = 'DEPOSIT' | 'OVERTIME';
+export type ChargeStatus = 'HELD' | 'RELEASED' | 'CHARGED' | 'FAILED';
+
+/** A charge of the logged-in user (GET /api/me/charges). */
+export interface Charge {
+  id: number;
+  type: ChargeType;
+  /** In euros, e.g. 20.00. */
+  amount: number;
+  status: ChargeStatus;
+  /** Null for a refused deposit (no trip was started). */
+  tripId: number | null;
+  /** The minutes over the included time, for an OVERTIME charge. */
+  overtimeMinutes: number | null;
+  createdAt: string;
+  releasedAt: string | null;
+}
+
+/** GET /api/me/charges: the user's charges, the most recent first. */
+export function getMyCharges(token: string | null): Promise<Charge[]> {
+  return request<Charge[]>('/api/me/charges', {}, token);
+}
+
 /**
  * POST /api/trips/{id}/end: the backend ends the trip at the hub where the e-bike is reported
  * LOCKED; 409 when it is not locked at a hub or the hub is full (`suggestedHub`).

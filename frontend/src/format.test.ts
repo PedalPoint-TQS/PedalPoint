@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, localInputToIso } from './format';
+import { formatDuration, formatEuros, localInputToIso } from './format';
 
 describe('formatDuration', () => {
   it.each([
@@ -20,5 +20,17 @@ describe('localInputToIso', () => {
 
   it.each(['', 'not a date'])('returns null for %j', (value) => {
     expect(localInputToIso(value)).toBeNull();
+  });
+});
+
+describe('formatEuros', () => {
+  it.each([
+    [20, '€20.00'],
+    [0.1, '€0.10'],
+    [1.5, '€1.50'],
+    [0, '€0.00'],
+    [1234.5, '€1,234.50'],
+  ])('%s → %s', (amount, expected) => {
+    expect(formatEuros(amount)).toBe(expected);
   });
 });
