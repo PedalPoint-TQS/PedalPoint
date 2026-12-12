@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import tqs.ua.pedalpoint.backend.hub.Hub;
 
@@ -57,6 +58,14 @@ public class Bike {
     /** Lock state reported by the last telemetry reading, for example LOCKED; null when unknown. */
     @Column(name = "lock_state", length = 20)
     private String lockState;
+
+    /**
+     * Optimistic lock (PDP-470): a transaction that changed this e-bike fails when another one changed it first, so an
+     * unlock, the end of a trip and a telemetry reading never overwrite each other.
+     */
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     protected Bike() {
         // for JPA
