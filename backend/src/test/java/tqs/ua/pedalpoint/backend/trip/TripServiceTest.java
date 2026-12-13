@@ -5,7 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,6 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,8 +28,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import tqs.ua.pedalpoint.backend.bike.Bike;
@@ -40,6 +44,7 @@ import tqs.ua.pedalpoint.backend.booking.BookingStatus;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
 import tqs.ua.pedalpoint.backend.payment.ChargeService;
+import tqs.ua.pedalpoint.backend.payment.ChargeService.HeldDeposit;
 import tqs.ua.pedalpoint.backend.payment.ChargeService.Overtime;
 import tqs.ua.pedalpoint.backend.rules.UsageRuleValues;
 import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
@@ -51,6 +56,7 @@ class TripServiceTest {
     private static final String BEATRIZ = "beatriz@ua.pt";
     private static final Instant NOW = Instant.parse("2026-12-07T09:00:00Z");
     private static final int MIN_BATTERY = 20;
+    private static final HeldDeposit HELD = new HeldDeposit(TIAGO, new BigDecimal("20.00"), "sim_1", NOW);
 
     @Mock
     private TripRepository tripRepository;
@@ -67,6 +73,8 @@ class TripServiceTest {
 
     private TripService service;
 
+    private final FakeTransactionManager transactions = new FakeTransactionManager();
+
     private final Hub residencias = hub(1L, "Residências", 10, 40.6280, -8.6550);
     private final Hub biblioteca = hub(2L, "Biblioteca", 8, 40.6320, -8.6595);
     private final Hub fisica = hub(3L, "Física", 2, 40.6330, -8.6600);
@@ -74,9 +82,9 @@ class TripServiceTest {
     @BeforeEach
     void setUp() {
         service = new TripService(tripRepository, bookingRepository, bikeRepository, hubRepository, usageRules,
-                chargeService, Clock.fixed(NOW, ZoneOffset.UTC));
-        lenient().when(chargeService.holdDeposit(anyString(), any())).thenReturn(true);
-        lenient().when(chargeService.settle(anyString(), anyLong(), any(Duration.class)))
+                chargeService, Clock.fixed(NOW, ZoneOffset.UTC), transactions);
+        lenient().when(chargeService.holdDeposit(anyString(), anyString())).thenReturn(Optional.of(HELD));
+        lenient().when(chargeService.overtimeOf(any(Duration.class)))
                 .thenReturn(new Overtime(0, new BigDecimal("0.00")));
         lenient().when(usageRules.current()).thenReturn(new UsageRuleValues(120, 7, 10, MIN_BATTERY, 1));
         lenient().when(usageRules.minBatteryToUse()).thenReturn(MIN_BATTERY);
@@ -201,7 +209,7 @@ class TripServiceTest {
 
     @Requirement("PDP-63")
     @Test
-    void unlockingHoldsTheDepositOfTheTrip() {
+    void unlockingHoldsTheDepositAndRecordsItWithTheTrip() {
         parked("EB-001", BikeState.AVAILABLE, 80, residencias);
         when(tripRepository.save(any(Trip.class))).thenAnswer(call -> {
             Trip trip = call.getArgument(0);
@@ -211,33 +219,101 @@ class TripServiceTest {
 
         service.start(TIAGO, "EB-001");
 
-        verify(chargeService).holdDeposit(TIAGO, 10L);
+        verify(chargeService).holdDeposit(TIAGO, "EB-001");
+        verify(chargeService).recordDeposit(10L, HELD);
+        verify(chargeService, never()).cancelDeposit(any());
     }
 
     @Requirement("PDP-63")
     @Test
-    void aRefusedDepositRejectsTheUnlock() {
-        parked("EB-001", BikeState.AVAILABLE, 80, residencias);
-        when(chargeService.holdDeposit(eq(TIAGO), any())).thenReturn(false);
+    void aRefusedDepositRejectsTheUnlockAndStartsNoTrip() {
+        Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+        when(chargeService.holdDeposit(TIAGO, "EB-001")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.start(TIAGO, "EB-001"))
                 .isInstanceOf(TripRejectedException.class).hasMessage("The deposit could not be held");
+        verify(tripRepository, never()).save(any());
+        assertThat(bike.getState()).isEqualTo(BikeState.AVAILABLE);
+    }
+
+    @Requirement("PDP-470")
+    @Test
+    void noDepositIsHeldForAnUnlockThatIsRejected() {
+        parked("EB-001", BikeState.CHARGING, 10, residencias);
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-001")).isInstanceOf(TripRejectedException.class);
+        verify(chargeService, never()).holdDeposit(anyString(), anyString());
+    }
+
+    @Requirement("PDP-470")
+    @Test
+    void theDepositIsHeldBetweenTheCheckAndTheTransactionThatStartsTheTrip() {
+        parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+        List<Boolean> holdInTransaction = new ArrayList<>();
+        List<Boolean> recordInTransaction = new ArrayList<>();
+        when(chargeService.holdDeposit(TIAGO, "EB-001")).thenAnswer(call -> {
+            holdInTransaction.add(FakeTransactionManager.inTransaction());
+            return Optional.of(HELD);
+        });
+        doAnswer(call -> recordInTransaction.add(FakeTransactionManager.inTransaction()))
+                .when(chargeService).recordDeposit(any(), any());
+
+        service.start(TIAGO, "EB-001");
+
+        assertThat(holdInTransaction).containsExactly(false);
+        assertThat(recordInTransaction).containsExactly(true);
+        assertThat(transactions.outcomes()).as("the read-only check, then the unlock").containsExactly("commit",
+                "commit");
+    }
+
+    @Requirement("PDP-470")
+    @Test
+    void theDepositIsGivenBackWhenTheEBikeIsTakenAfterItWasHeld() {
+        Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+        // another user unlocks it while the gateway holds the deposit
+        when(chargeService.holdDeposit(TIAGO, "EB-001")).thenAnswer(call -> {
+            bike.startTrip();
+            return Optional.of(HELD);
+        });
+        List<Boolean> cancelInTransaction = new ArrayList<>();
+        doAnswer(call -> cancelInTransaction.add(FakeTransactionManager.inTransaction()))
+                .when(chargeService).cancelDeposit(HELD);
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-001"))
+                .isInstanceOf(TripRejectedException.class).hasMessage("This e-bike is not available");
+        verify(chargeService).cancelDeposit(HELD);
+        assertThat(cancelInTransaction).containsExactly(false);
+        verify(chargeService, never()).recordDeposit(any(), any());
+        assertThat(transactions.outcomes()).containsExactly("commit", "rollback");
+    }
+
+    @Requirement("PDP-470")
+    @Test
+    void theDepositIsGivenBackWhenTheEBikeChangedAtTheSameTime() {
+        parked("EB-001", BikeState.AVAILABLE, 80, residencias);
+        when(tripRepository.save(any(Trip.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Bike.class, 1L));
+
+        assertThatThrownBy(() -> service.start(TIAGO, "EB-001"))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        verify(chargeService).cancelDeposit(HELD);
     }
 
     // --- US-12: overtime ---
 
     @Requirement("PDP-63")
     @Test
-    void endingATripSettlesItsDurationAndRecordsTheOvertime() {
+    void endingATripRecordsTheOvertimeOfItsDurationAndSettlesIt() {
         Trip trip = activeTrip(10L, TIAGO, 60);
         lockedAt(trip, biblioteca);
-        when(chargeService.settle(TIAGO, 10L, Duration.ofMinutes(10)))
-                .thenReturn(new Overtime(3, new BigDecimal("0.30")));
+        Overtime overtime = new Overtime(3, new BigDecimal("0.30"));
+        when(chargeService.overtimeOf(Duration.ofMinutes(10))).thenReturn(overtime);
 
         TripDto ended = service.end(TIAGO, 10L);
 
         assertThat(ended.overtimeMinutes()).isEqualTo(3);
         assertThat(ended.overtimeCost()).isEqualByComparingTo("0.30");
+        verify(chargeService).settle(TIAGO, 10L, overtime);
     }
 
     @Requirement("PDP-63")
@@ -247,7 +323,40 @@ class TripServiceTest {
         trip.getBike().recordTelemetry(60, null, "UNLOCKED", NOW, MIN_BATTERY);
 
         assertThatThrownBy(() -> service.end(TIAGO, 10L)).isInstanceOf(TripRejectedException.class);
-        verify(chargeService, never()).settle(anyString(), anyLong(), any(Duration.class));
+        verify(chargeService, never()).settle(anyString(), anyLong(), any(Overtime.class));
+        assertThat(transactions.outcomes()).containsExactly("rollback");
+    }
+
+    @Requirement("PDP-470")
+    @Test
+    void theTripIsEndedWithItsRowLockedAndSettledAfterTheCommit() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, biblioteca);
+        List<Boolean> settleInTransaction = new ArrayList<>();
+        doAnswer(call -> settleInTransaction.add(FakeTransactionManager.inTransaction()))
+                .when(chargeService).settle(anyString(), anyLong(), any(Overtime.class));
+
+        service.end(TIAGO, 10L);
+
+        verify(tripRepository).findByIdForUpdate(10L);
+        verify(tripRepository, never()).findById(anyLong());
+        assertThat(transactions.outcomes()).containsExactly("commit");
+        assertThat(settleInTransaction).containsExactly(false);
+    }
+
+    @Requirement("PDP-470")
+    @Test
+    void aTripEndedTwiceIsSettledOnce() {
+        Trip trip = activeTrip(10L, TIAGO, 60);
+        lockedAt(trip, biblioteca);
+        service.end(TIAGO, 10L);
+
+        assertThatThrownBy(() -> service.end(TIAGO, 10L)).isInstanceOf(TripRejectedException.class);
+        verify(chargeService).settle(anyString(), anyLong(), any(Overtime.class));
+        InOrder order = inOrder(tripRepository, chargeService);
+        order.verify(tripRepository).findByIdForUpdate(10L);
+        order.verify(chargeService).settle(anyString(), anyLong(), any(Overtime.class));
+        order.verify(tripRepository).findByIdForUpdate(10L);
     }
 
     // --- US-07: end ---
@@ -399,7 +508,7 @@ class TripServiceTest {
     @Requirement("PDP-38")
     @Test
     void anUnknownTripIsNotFound() {
-        when(tripRepository.findById(99L)).thenReturn(Optional.empty());
+        when(tripRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.end(TIAGO, 99L)).isInstanceOf(TripNotFoundException.class);
     }
@@ -447,7 +556,7 @@ class TripServiceTest {
         bike.startTrip();
         Trip trip = new Trip(email, bike, residencias, NOW.minusSeconds(600));
         ReflectionTestUtils.setField(trip, "id", id);
-        lenient().when(tripRepository.findById(id)).thenReturn(Optional.of(trip));
+        lenient().when(tripRepository.findByIdForUpdate(id)).thenReturn(Optional.of(trip));
         return trip;
     }
 

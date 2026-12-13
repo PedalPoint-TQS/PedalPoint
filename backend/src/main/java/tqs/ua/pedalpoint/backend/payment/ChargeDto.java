@@ -11,7 +11,9 @@ public record ChargeDto(
         @Schema(example = "DEPOSIT") ChargeType type,
         @Schema(example = "20.00") BigDecimal amount,
         @Schema(example = "HELD") ChargeStatus status,
-        @Schema(example = "12", nullable = true, description = "Null for a refused deposit") Long tripId,
+        @Schema(example = "12", nullable = true,
+                description = "Null for a deposit of an unlock that did not happen (refused, or given back)")
+        Long tripId,
         @Schema(example = "10", nullable = true, description = "Overtime minutes, for an OVERTIME charge")
         Integer overtimeMinutes,
         @Schema(example = "2026-12-07T09:00:00Z") Instant createdAt,

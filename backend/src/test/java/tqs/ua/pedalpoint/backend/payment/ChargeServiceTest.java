@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,13 +20,16 @@ import java.util.Optional;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import tqs.ua.pedalpoint.backend.payment.ChargeService.HeldDeposit;
 import tqs.ua.pedalpoint.backend.payment.ChargeService.Overtime;
 import tqs.ua.pedalpoint.backend.payment.PaymentGateway.GatewayResult;
 
@@ -54,22 +58,32 @@ class ChargeServiceTest {
         service = new ChargeService(chargeRepository, failedCharges, gateway, properties,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         lenient().when(chargeRepository.save(any(Charge.class))).thenAnswer(call -> call.getArgument(0));
+        lenient().when(gateway.release(anyString())).thenAnswer(call -> GatewayResult.approvedWith(call.getArgument(0)));
+    }
+
+    @AfterEach
+    void noTransaction() {
+        TransactionSynchronizationManager.setActualTransactionActive(false);
     }
 
     // --- deposit ---
 
     @Requirement("PDP-63")
     @Test
-    void theDepositIsHeldForTheTrip() {
-        when(gateway.hold(TIAGO, DEPOSIT, "Deposit for trip 10")).thenReturn(GatewayResult.approvedWith("sim_1"));
+    void theDepositIsHeldForTheUnlockAndRecordedWithItsTrip() {
+        when(gateway.hold(TIAGO, DEPOSIT, "Deposit for unlocking EB-001"))
+                .thenReturn(GatewayResult.approvedWith("sim_1"));
 
-        assertThat(service.holdDeposit(TIAGO, 10L)).isTrue();
+        HeldDeposit held = service.holdDeposit(TIAGO, "EB-001").orElseThrow();
+        verify(chargeRepository, never()).save(any());
+        service.recordDeposit(10L, held);
 
         Charge charge = saved();
         assertThat(charge.getType()).isEqualTo(ChargeType.DEPOSIT);
         assertThat(charge.getStatus()).isEqualTo(ChargeStatus.HELD);
         assertThat(charge.getAmount()).isEqualByComparingTo("20.00");
         assertThat(charge.getTripId()).isEqualTo(10L);
+        assertThat(charge.getUserEmail()).isEqualTo(TIAGO);
         assertThat(charge.getGatewayReference()).isEqualTo("sim_1");
         assertThat(charge.getCreatedAt()).isEqualTo(NOW);
         verify(failedCharges, never()).record(any());
@@ -80,7 +94,7 @@ class ChargeServiceTest {
     void aRefusedDepositIsRecordedApartAndReported() {
         when(gateway.hold(anyString(), any(), anyString())).thenReturn(GatewayResult.declined());
 
-        assertThat(service.holdDeposit(TIAGO, 10L)).isFalse();
+        assertThat(service.holdDeposit(TIAGO, "EB-001")).isEmpty();
 
         ArgumentCaptor<Charge> failed = ArgumentCaptor.forClass(Charge.class);
         verify(failedCharges).record(failed.capture());
@@ -90,27 +104,58 @@ class ChargeServiceTest {
         verify(chargeRepository, never()).save(any());
     }
 
+    @Requirement("PDP-470")
+    @Test
+    void aDepositOfAnUnlockThatFailedIsReleasedAndRecordedWithoutATrip() {
+        service.cancelDeposit(new HeldDeposit(TIAGO, DEPOSIT, "sim_1", NOW.minusSeconds(5)));
+
+        verify(gateway).release("sim_1");
+        Charge charge = saved();
+        assertThat(charge.getStatus()).isEqualTo(ChargeStatus.RELEASED);
+        assertThat(charge.getReleasedAt()).isEqualTo(NOW);
+        assertThat(charge.getTripId()).isNull();
+        assertThat(charge.getGatewayReference()).isEqualTo("sim_1");
+    }
+
+    @Requirement("PDP-470")
+    @Test
+    void aDepositTheGatewayDoesNotGiveBackAfterAFailedUnlockIsRecordedAsHeld() {
+        when(gateway.release("sim_1")).thenReturn(GatewayResult.declined());
+
+        service.cancelDeposit(new HeldDeposit(TIAGO, DEPOSIT, "sim_1", NOW.minusSeconds(5)));
+
+        Charge charge = saved();
+        assertThat(charge.getStatus()).isEqualTo(ChargeStatus.HELD);
+        assertThat(charge.getReleasedAt()).isNull();
+    }
+
     // --- settle ---
 
     @Requirement("PDP-63")
     @Test
+    void theOvertimeIsTheMinutesOverTheIncludedTimeAndTheirCost() {
+        assertThat(service.overtimeOf(Duration.ofMinutes(55))).isEqualTo(new Overtime(10, new BigDecimal("1.00")));
+        assertThat(service.overtimeOf(Duration.ofMinutes(45))).isEqualTo(new Overtime(0, new BigDecimal("0.00")));
+    }
+
+    @Requirement("PDP-63")
+    @Test
     void endingATripChargesTheOvertimeAndReleasesTheDeposit() {
-        Charge deposit = Charge.deposit(TIAGO, 10L, DEPOSIT, "sim_1", NOW.minusSeconds(3300));
-        when(chargeRepository.findByTripIdAndTypeAndStatus(10L, ChargeType.DEPOSIT, ChargeStatus.HELD))
-                .thenReturn(Optional.of(deposit));
+        Charge deposit = heldDeposit();
         when(gateway.charge(TIAGO, new BigDecimal("1.00"), "10 overtime minutes of trip 10"))
                 .thenReturn(GatewayResult.approvedWith("sim_2"));
 
-        Overtime overtime = service.settle(TIAGO, 10L, Duration.ofMinutes(55));
+        service.settle(TIAGO, 10L, new Overtime(10, new BigDecimal("1.00")));
 
-        assertThat(overtime.minutes()).isEqualTo(10);
-        assertThat(overtime.cost()).isEqualByComparingTo("1.00");
-        Charge charge = saved();
+        List<Charge> saved = allSaved();
+        Charge charge = saved.get(0);
         assertThat(charge.getType()).isEqualTo(ChargeType.OVERTIME);
         assertThat(charge.getStatus()).isEqualTo(ChargeStatus.CHARGED);
         assertThat(charge.getOvertimeMinutes()).isEqualTo(10);
         assertThat(charge.getAmount()).isEqualByComparingTo("1.00");
+        assertThat(charge.getGatewayReference()).isEqualTo("sim_2");
         verify(gateway).release("sim_1");
+        assertThat(saved.get(1)).isSameAs(deposit);
         assertThat(deposit.getStatus()).isEqualTo(ChargeStatus.RELEASED);
         assertThat(deposit.getReleasedAt()).isEqualTo(NOW);
     }
@@ -118,9 +163,8 @@ class ChargeServiceTest {
     @Requirement("PDP-63")
     @Test
     void aTripWithinTheIncludedTimeHasNoOvertimeCharge() {
-        Overtime overtime = service.settle(TIAGO, 10L, Duration.ofMinutes(45));
+        service.settle(TIAGO, 10L, new Overtime(0, new BigDecimal("0.00")));
 
-        assertThat(overtime).isEqualTo(new Overtime(0, new BigDecimal("0.00")));
         verify(gateway, never()).charge(anyString(), any(), anyString());
         verify(chargeRepository, never()).save(any());
     }
@@ -128,26 +172,50 @@ class ChargeServiceTest {
     @Requirement("PDP-63")
     @Test
     void aRefusedOvertimeIsRecordedAsFailedAndTheDepositIsStillReleased() {
-        Charge deposit = Charge.deposit(TIAGO, 10L, DEPOSIT, "sim_1", NOW.minusSeconds(4200));
-        when(chargeRepository.findByTripIdAndTypeAndStatus(10L, ChargeType.DEPOSIT, ChargeStatus.HELD))
-                .thenReturn(Optional.of(deposit));
+        Charge deposit = heldDeposit();
         when(gateway.charge(anyString(), any(), anyString())).thenReturn(GatewayResult.declined());
 
-        Overtime overtime = service.settle(TIAGO, 10L, Duration.ofMinutes(70));
+        service.settle(TIAGO, 10L, new Overtime(25, new BigDecimal("2.50")));
 
-        assertThat(overtime.cost()).isEqualByComparingTo("2.50");
-        Charge charge = saved();
+        Charge charge = allSaved().get(0);
         assertThat(charge.getStatus()).isEqualTo(ChargeStatus.FAILED);
         assertThat(charge.getGatewayReference()).isNull();
         assertThat(deposit.getStatus()).isEqualTo(ChargeStatus.RELEASED);
     }
 
+    @Requirement("PDP-470")
+    @Test
+    void aDepositTheGatewayDoesNotReleaseStaysHeld() {
+        Charge deposit = heldDeposit();
+        when(gateway.release("sim_1")).thenReturn(GatewayResult.declined());
+
+        service.settle(TIAGO, 10L, new Overtime(0, new BigDecimal("0.00")));
+
+        verify(gateway).release("sim_1");
+        assertThat(deposit.getStatus()).isEqualTo(ChargeStatus.HELD);
+        assertThat(deposit.getReleasedAt()).isNull();
+    }
+
     @Requirement("PDP-63")
     @Test
     void aTripWithoutAHeldDepositIsStillSettled() {
-        Overtime overtime = service.settle(TIAGO, 10L, Duration.ofMinutes(20));
+        service.settle(TIAGO, 10L, new Overtime(0, new BigDecimal("0.00")));
 
-        assertThat(overtime.minutes()).isZero();
+        verify(gateway, never()).release(anyString());
+    }
+
+    @Requirement("PDP-470")
+    @Test
+    void theGatewayIsNeverCalledInsideATransaction() {
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        Overtime overtime = new Overtime(10, new BigDecimal("1.00"));
+        HeldDeposit held = new HeldDeposit(TIAGO, DEPOSIT, "sim_1", NOW);
+
+        assertThatThrownBy(() -> service.holdDeposit(TIAGO, "EB-001")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.settle(TIAGO, 10L, overtime)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.cancelDeposit(held)).isInstanceOf(IllegalStateException.class);
+        verify(gateway, never()).hold(anyString(), any(), anyString());
+        verify(gateway, never()).charge(anyString(), any(), anyString());
         verify(gateway, never()).release(anyString());
     }
 
@@ -175,6 +243,19 @@ class ChargeServiceTest {
             assertThat(dto.tripId()).isEqualTo(10L);
             assertThat(dto.overtimeMinutes()).isNull();
         });
+    }
+
+    private Charge heldDeposit() {
+        Charge deposit = Charge.deposit(TIAGO, 10L, DEPOSIT, "sim_1", NOW.minusSeconds(3300));
+        when(chargeRepository.findByTripIdAndTypeAndStatus(10L, ChargeType.DEPOSIT, ChargeStatus.HELD))
+                .thenReturn(Optional.of(deposit));
+        return deposit;
+    }
+
+    private List<Charge> allSaved() {
+        ArgumentCaptor<Charge> captor = ArgumentCaptor.forClass(Charge.class);
+        verify(chargeRepository, atLeastOnce()).save(captor.capture());
+        return captor.getAllValues();
     }
 
     private Charge saved() {
