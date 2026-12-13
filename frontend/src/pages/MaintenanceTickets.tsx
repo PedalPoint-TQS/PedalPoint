@@ -39,52 +39,58 @@ export function OpenTickets({
         </p>
       )}
       {tickets.status === 'ok' && tickets.data.length === 0 && (
-        <p id="no-open-tickets">No open tickets.</p>
+        <p id="no-open-tickets" className="empty">
+          No open tickets.
+        </p>
       )}
       {tickets.status === 'ok' && tickets.data.length > 0 && (
-        <table id="tickets-table" aria-labelledby="open-tickets-heading">
-          <caption className="muted">Critical first, then the nearest deadline</caption>
-          <thead>
-            <tr>
-              <th scope="col">Ticket</th>
-              <th scope="col">E-bike</th>
-              <th scope="col">Type</th>
-              <th scope="col">Severity</th>
-              <th scope="col">Deadline</th>
-              <th scope="col">Technician</th>
-              <th scope="col">Out of SLA</th>
-              <th scope="col">Assign</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tickets.data.map((ticket) => (
-              <tr key={ticket.id} data-testid={`ticket-${ticket.id}`}>
-                <th scope="row">#{ticket.id}</th>
-                <td>{ticket.bikeCode}</td>
-                <td>{ticketTypeName(ticket.type)}</td>
-                <td data-severity={ticket.severity}>{severityName(ticket.severity)}</td>
-                <td>{formatDateTime(ticket.slaDeadline)}</td>
-                <td data-testid={`ticket-technician-${ticket.id}`}>
-                  {ticket.technicianEmail ?? 'Not assigned'}
-                </td>
-                <td
-                  data-testid={`ticket-sla-${ticket.id}`}
-                  className={ticket.outOfSla ? 'error' : undefined}
-                >
-                  {ticket.outOfSla ? 'Yes' : 'No'}
-                </td>
-                <td>
-                  <AssignForm
-                    ticket={ticket}
-                    busy={busy}
-                    onAssign={onAssign}
-                    onInvalid={onInvalid}
-                  />
-                </td>
+        <div className="table-scroll" tabIndex={0}>
+          <table id="tickets-table" aria-labelledby="open-tickets-heading">
+            <caption className="muted">Critical first, then the nearest deadline</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ticket</th>
+                <th scope="col">E-bike</th>
+                <th scope="col">Type</th>
+                <th scope="col">Severity</th>
+                <th scope="col">Deadline</th>
+                <th scope="col">Technician</th>
+                <th scope="col">Out of SLA</th>
+                <th scope="col">Assign</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {tickets.data.map((ticket) => (
+                <tr key={ticket.id} data-testid={`ticket-${ticket.id}`}>
+                  <th scope="row">#{ticket.id}</th>
+                  <td>{ticket.bikeCode}</td>
+                  <td>{ticketTypeName(ticket.type)}</td>
+                  <td data-severity={ticket.severity}>
+                    <span className="badge">{severityName(ticket.severity)}</span>
+                  </td>
+                  <td>{formatDateTime(ticket.slaDeadline)}</td>
+                  <td data-testid={`ticket-technician-${ticket.id}`}>
+                    {ticket.technicianEmail ?? 'Not assigned'}
+                  </td>
+                  <td
+                    data-testid={`ticket-sla-${ticket.id}`}
+                    className={ticket.outOfSla ? 'error' : undefined}
+                  >
+                    {ticket.outOfSla ? 'Yes' : 'No'}
+                  </td>
+                  <td>
+                    <AssignForm
+                      ticket={ticket}
+                      busy={busy}
+                      onAssign={onAssign}
+                      onInvalid={onInvalid}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );
@@ -204,41 +210,56 @@ export function OpenTicketForm({ onOpened }: { onOpened: (ticket: Ticket) => voi
         onSubmit={handleSubmit}
         noValidate
       >
-        <fieldset>
-          <legend id="open-ticket-legend">New ticket</legend>
-          <label htmlFor="ticket-code">E-bike code</label>
-          <input id="ticket-code" required value={code} onChange={(e) => setCode(e.target.value)} />
-          <label htmlFor="ticket-type">Ticket type</label>
-          <select
-            id="ticket-type"
-            value={type}
-            onChange={(e) => setType(e.target.value as TicketType)}
-          >
-            {TICKET_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {ticketTypeName(t)}
-              </option>
-            ))}
-          </select>
-          <label htmlFor="ticket-severity">Severity</label>
-          <select
-            id="ticket-severity"
-            value={severity}
-            onChange={(e) => setSeverity(e.target.value as TicketSeverity)}
-          >
-            {SEVERITIES.map((s) => (
-              <option key={s} value={s}>
-                {severityName(s)}
-              </option>
-            ))}
-          </select>
-          <label htmlFor="ticket-description">Description (optional)</label>
-          <textarea
-            id="ticket-description"
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
+        <fieldset className="fields-2">
+          <legend id="open-ticket-legend" className="visually-hidden">
+            New ticket
+          </legend>
+          <div className="field">
+            <label htmlFor="ticket-code">E-bike code</label>
+            <input
+              id="ticket-code"
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="ticket-type">Ticket type</label>
+            <select
+              id="ticket-type"
+              value={type}
+              onChange={(e) => setType(e.target.value as TicketType)}
+            >
+              {TICKET_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {ticketTypeName(t)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="ticket-severity">Severity</label>
+            <select
+              id="ticket-severity"
+              value={severity}
+              onChange={(e) => setSeverity(e.target.value as TicketSeverity)}
+            >
+              {SEVERITIES.map((s) => (
+                <option key={s} value={s}>
+                  {severityName(s)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field field-wide">
+            <label htmlFor="ticket-description">Description (optional)</label>
+            <textarea
+              id="ticket-description"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
           {error && (
             <p id="open-ticket-error" role="alert" className="error" tabIndex={-1} ref={errorRef}>
               {error}

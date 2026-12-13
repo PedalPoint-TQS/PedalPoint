@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError, login } from '../api';
 import { useAuth } from '../auth';
+import { BikeMark } from '../BikeMark';
 
 export const INVALID_CREDENTIALS = 'Invalid email or password';
 export const MISSING_CREDENTIALS = 'Enter your email and password';
@@ -49,34 +50,41 @@ export function LoginPage() {
 
   return (
     <main className="login">
-      <h1>PedalPoint</h1>
-      <form id="login-form" onSubmit={handleSubmit} noValidate>
+      <h1 className="login-brand">
+        <BikeMark />
+        PedalPoint
+      </h1>
+      <form id="login-form" className="card" onSubmit={handleSubmit} noValidate>
         <h2>Log in</h2>
         {state?.registered && !error && (
           <p id="register-success" role="status" className="success">
             {ACCOUNT_CREATED}
           </p>
         )}
-        <label htmlFor="login-email">Email</label>
-        <input
-          id="login-email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <label htmlFor="login-password">Password</label>
-        <input
-          id="login-password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        <div className="field">
+          <label htmlFor="login-email">Email</label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="login-password">Password</label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
         {error && (
           <p id="login-error" role="alert" className="error">
             {error}

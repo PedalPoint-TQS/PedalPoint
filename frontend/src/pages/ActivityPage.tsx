@@ -123,7 +123,7 @@ export function ActivityPage() {
         </p>
       )}
 
-      <section aria-labelledby="active-trips-heading" id="active-trips">
+      <section className="card" aria-labelledby="active-trips-heading" id="active-trips">
         <h2 id="active-trips-heading">Current trips</h2>
         {trips.status === 'loading' && <p role="status">Loading trips…</p>}
         {trips.status === 'error' && (
@@ -132,12 +132,14 @@ export function ActivityPage() {
           </p>
         )}
         {trips.status === 'ok' && activeTrips.length === 0 && (
-          <p id="no-active-trip">You have no active trip.</p>
+          <p id="no-active-trip" className="empty">
+            You have no active trip.
+          </p>
         )}
         {activeTrips.length > 0 && (
           <>
             <p className="muted">Lock the e-bike at a hub with free docks, then end the trip.</p>
-            <ul id="active-trip-list">
+            <ul id="active-trip-list" className="item-list">
               {activeTrips.map((trip) => (
                 <li key={trip.id} data-testid={`trip-${trip.id}`}>
                   <strong>{trip.bikeCode}</strong> from {trip.startHub}, since{' '}
@@ -177,13 +179,15 @@ export function ActivityPage() {
         onCancel={cancel}
       />
 
-      <section aria-labelledby="past-trips-heading">
+      <section className="card" aria-labelledby="past-trips-heading">
         <h2 id="past-trips-heading">Past trips</h2>
         {trips.status === 'ok' && pastTrips.length === 0 && (
-          <p id="no-past-trips">You have no past trips.</p>
+          <p id="no-past-trips" className="empty">
+            You have no past trips.
+          </p>
         )}
         {pastTrips.length > 0 && (
-          <ul id="past-trip-list">
+          <ul id="past-trip-list" className="item-list">
             {pastTrips.map((trip) => (
               <li key={trip.id} data-testid={`trip-${trip.id}`}>
                 <strong>{trip.bikeCode}</strong>: {trip.startHub} → {trip.endHub ?? '?'}, started{' '}
@@ -217,7 +221,7 @@ function ChargeList({ charges, trips }: { charges: Load<Charge[]>; trips: Trip[]
   }
 
   return (
-    <section aria-labelledby="charges-heading" id="charges">
+    <section className="card" aria-labelledby="charges-heading" id="charges">
       <h2 id="charges-heading">Charges</h2>
       {charges.status === 'loading' && <p role="status">Loading charges…</p>}
       {charges.status === 'error' && (
@@ -226,37 +230,42 @@ function ChargeList({ charges, trips }: { charges: Load<Charge[]>; trips: Trip[]
         </p>
       )}
       {charges.status === 'ok' && charges.data.length === 0 && (
-        <p id="no-charges">You have no charges.</p>
+        <p id="no-charges" className="empty">
+          You have no charges.
+        </p>
       )}
       {charges.status === 'ok' && charges.data.length > 0 && (
-        <table id="charge-table" aria-labelledby="charges-heading">
-          <caption className="muted">Most recent first</caption>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Type</th>
-              <th scope="col">Amount</th>
-              <th scope="col">Status</th>
-              <th scope="col">Trip</th>
-            </tr>
-          </thead>
-          <tbody>
-            {charges.data.map((charge) => (
-              <tr key={charge.id} data-testid={`charge-${charge.id}`}>
-                <th scope="row">{formatDateTime(charge.createdAt)}</th>
-                <td>
-                  {CHARGE_TYPES[charge.type] ?? charge.type}
-                  {typeof charge.overtimeMinutes === 'number' && ` (${charge.overtimeMinutes} min)`}
-                </td>
-                <td>{formatEuros(charge.amount)}</td>
-                <td data-testid={`charge-status-${charge.id}`} data-status={charge.status}>
-                  {CHARGE_STATUSES[charge.status] ?? charge.status}
-                </td>
-                <td>{tripName(charge.tripId)}</td>
+        <div className="table-scroll" tabIndex={0}>
+          <table id="charge-table" aria-labelledby="charges-heading">
+            <caption className="muted">Most recent first</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Type</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Status</th>
+                <th scope="col">Trip</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {charges.data.map((charge) => (
+                <tr key={charge.id} data-testid={`charge-${charge.id}`}>
+                  <th scope="row">{formatDateTime(charge.createdAt)}</th>
+                  <td>
+                    {CHARGE_TYPES[charge.type] ?? charge.type}
+                    {typeof charge.overtimeMinutes === 'number' &&
+                      ` (${charge.overtimeMinutes} min)`}
+                  </td>
+                  <td>{formatEuros(charge.amount)}</td>
+                  <td data-testid={`charge-status-${charge.id}`} data-status={charge.status}>
+                    {CHARGE_STATUSES[charge.status] ?? charge.status}
+                  </td>
+                  <td>{tripName(charge.tripId)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -277,7 +286,7 @@ function BookingList(props: {
 }) {
   const { id, title, empty, bookings, shown, busy, onCancel } = props;
   return (
-    <section aria-labelledby={`${id}-heading`} id={id}>
+    <section className="card" aria-labelledby={`${id}-heading`} id={id}>
       <h2 id={`${id}-heading`}>{title}</h2>
       {bookings.status === 'loading' && <p role="status">Loading bookings…</p>}
       {bookings.status === 'error' && (
@@ -285,9 +294,9 @@ function BookingList(props: {
           Could not load your bookings.
         </p>
       )}
-      {bookings.status === 'ok' && shown.length === 0 && <p>{empty}</p>}
+      {bookings.status === 'ok' && shown.length === 0 && <p className="empty">{empty}</p>}
       {shown.length > 0 && (
-        <ul>
+        <ul className="item-list">
           {shown.map((booking) => (
             <li key={booking.id} data-testid={`booking-${booking.id}`}>
               {typeName(booking.bikeType)} at {booking.hub}, {formatDateTime(booking.startAt)} –{' '}

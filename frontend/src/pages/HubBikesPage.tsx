@@ -68,7 +68,9 @@ export function HubBikesPage() {
         </p>
       )}
       {bikes.status === 'ok' && bikes.data.length === 0 && (
-        <p id="no-bikes">No e-bikes are available at this hub right now.</p>
+        <p id="no-bikes" className="empty">
+          No e-bikes are available at this hub right now.
+        </p>
       )}
       {bikes.status === 'ok' &&
         groupByType(bikes.data).map(([type, group]) => (
@@ -78,8 +80,18 @@ export function HubBikesPage() {
             </h3>
             <ul className="bike-list">
               {group.map((bike) => (
-                <li key={bike.id} data-testid={`bike-${bike.code}`}>
-                  <strong>{bike.code}</strong> · battery {bike.batteryLevel}%{' '}
+                <li key={bike.id} data-testid={`bike-${bike.code}`} className="card">
+                  <strong>{bike.code}</strong>
+                  <span className="visually-hidden"> · </span>
+                  <span className="battery">
+                    <span className="battery-meter" aria-hidden="true">
+                      <span
+                        className="battery-level"
+                        style={{ width: `${Math.min(100, Math.max(0, bike.batteryLevel))}%` }}
+                      />
+                    </span>
+                    battery {bike.batteryLevel}%
+                  </span>{' '}
                   <button
                     type="button"
                     id={`unlock-${bike.code}`}
@@ -99,9 +111,11 @@ export function HubBikesPage() {
       {bikes.status === 'ok' && Number.isInteger(hubNumber) && (
         <>
           <h2>Book for later</h2>
-          {TYPE_ORDER.map((type) => (
-            <BookingForm key={type} hubId={hubNumber} type={type} />
-          ))}
+          <div className="booking-forms">
+            {TYPE_ORDER.map((type) => (
+              <BookingForm key={type} hubId={hubNumber} type={type} />
+            ))}
+          </div>
         </>
       )}
     </section>
@@ -148,28 +162,33 @@ function BookingForm({ hubId, type }: { hubId: number; type: BikeType }) {
       aria-labelledby={`book-heading-${type}`}
       onSubmit={handleSubmit}
       noValidate
+      className="card"
     >
       {/* the legend names the group, so "Start" and "End" are read with the e-bike type */}
       <fieldset>
         <legend id={`book-heading-${type}`}>
           Book {/^[aeiou]/i.test(name) ? 'an' : 'a'} {name.toLowerCase()}
         </legend>
-        <label htmlFor={`book-start-${type}`}>Start</label>
-        <input
-          id={`book-start-${type}`}
-          type="datetime-local"
-          required
-          value={start}
-          onChange={(e) => setStart(e.target.value)}
-        />
-        <label htmlFor={`book-end-${type}`}>End</label>
-        <input
-          id={`book-end-${type}`}
-          type="datetime-local"
-          required
-          value={end}
-          onChange={(e) => setEnd(e.target.value)}
-        />
+        <div className="field">
+          <label htmlFor={`book-start-${type}`}>Start</label>
+          <input
+            id={`book-start-${type}`}
+            type="datetime-local"
+            required
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`book-end-${type}`}>End</label>
+          <input
+            id={`book-end-${type}`}
+            type="datetime-local"
+            required
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+          />
+        </div>
         {error && (
           <p id={`book-error-${type}`} role="alert" className="error" tabIndex={-1} ref={errorRef}>
             {error}

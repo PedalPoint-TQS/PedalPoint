@@ -210,9 +210,10 @@ describe('Backoffice: capacity of the hubs', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save the capacity of Reitoria' }));
 
-    expect(await within(section('Capacity of the hubs')).findByRole('alert')).toHaveTextContent(
-      'Reitoria: Not available yet',
-    );
+    const alert = await within(section('Capacity of the hubs')).findByRole('alert');
+    expect(alert).toHaveTextContent('Reitoria: Not available yet');
+    expect(alert).toHaveClass('note');
+    expect(alert).not.toHaveClass('error');
   });
 });
 
@@ -359,15 +360,16 @@ describe('Backoffice: technical metrics', () => {
   });
 
   it.each([
-    [404, 'Not available yet'],
-    [500, 'Could not load the metrics.'],
-  ])('a %i shows a short message', async (status, message) => {
+    [404, 'Not available yet', 'note'],
+    [500, 'Could not load the metrics.', 'error'],
+  ])('a %i shows a short message', async (status, message, kind) => {
     fakeClientApi((_method, url) => (url === '/api/client/metrics' ? { status } : undefined));
     renderApp('/backoffice', MANAGER);
 
-    expect(await within(section('Technical metrics')).findByRole('alert')).toHaveTextContent(
-      message,
-    );
+    const alert = await within(section('Technical metrics')).findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    // "Not available yet" is a neutral note, a real failure stays an error (PDP-478)
+    expect(alert).toHaveClass(kind);
   });
 });
 

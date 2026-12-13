@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiError, register, type UserProfile } from '../api';
 import { useAuth } from '../auth';
+import { BikeMark } from '../BikeMark';
 import {
   checkRegistration,
   normalizeEmail,
@@ -55,45 +56,54 @@ export function RegisterPage() {
 
   return (
     <main className="login">
-      <h1>PedalPoint</h1>
-      <form id="register-form" onSubmit={handleSubmit} noValidate>
+      <h1 className="login-brand">
+        <BikeMark />
+        PedalPoint
+      </h1>
+      <form id="register-form" className="card" onSubmit={handleSubmit} noValidate>
         <h2>Create an account</h2>
-        <label htmlFor="register-email">Email (@ua.pt)</label>
-        <input
-          id="register-email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <label htmlFor="register-password">Password</label>
-        <input
-          id="register-password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          aria-describedby="register-password-hint"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <small id="register-password-hint" className="muted">
-          {PASSWORD_MIN_LENGTH} to {PASSWORD_MAX_LENGTH} characters
-        </small>
-        <label htmlFor="register-profile">I am</label>
-        <select
-          id="register-profile"
-          name="profile"
-          required
-          value={profile}
-          onChange={(e) => setProfile(e.target.value as UserProfile | '')}
-        >
-          <option value="">Choose…</option>
-          <option value="STUDENT">Student</option>
-          <option value="STAFF">Staff</option>
-        </select>
+        <div className="field">
+          <label htmlFor="register-email">Email (@ua.pt)</label>
+          <input
+            id="register-email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="register-password">Password</label>
+          <input
+            id="register-password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            aria-describedby="register-password-hint"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <small id="register-password-hint" className="muted">
+            {PASSWORD_MIN_LENGTH} to {PASSWORD_MAX_LENGTH} characters
+          </small>
+        </div>
+        <div className="field">
+          <label htmlFor="register-profile">I am</label>
+          <select
+            id="register-profile"
+            name="profile"
+            required
+            value={profile}
+            onChange={(e) => setProfile(e.target.value as UserProfile | '')}
+          >
+            <option value="">Choose…</option>
+            <option value="STUDENT">Student</option>
+            <option value="STAFF">Staff</option>
+          </select>
+        </div>
         {error && (
           <p id="register-error" role="alert" className="error">
             {error}
