@@ -90,52 +90,58 @@ function MyTickets() {
         </p>
       )}
       {tickets.status === 'ok' && tickets.data.length === 0 && (
-        <p id="no-my-tickets">You have no open tickets.</p>
+        <p id="no-my-tickets" className="empty">
+          You have no open tickets.
+        </p>
       )}
       {tickets.status === 'ok' && tickets.data.length > 0 && (
-        <table id="my-tickets-table" aria-labelledby="technician-heading">
-          <caption className="muted">Critical first, then the nearest deadline</caption>
-          <thead>
-            <tr>
-              <th scope="col">Ticket</th>
-              <th scope="col">E-bike</th>
-              <th scope="col">Hub</th>
-              <th scope="col">Type</th>
-              <th scope="col">Severity</th>
-              <th scope="col">Deadline</th>
-              <th scope="col">Out of SLA</th>
-              <th scope="col">Description</th>
-              <th scope="col">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tickets.data.map((ticket) => (
-              <tr key={ticket.id} data-testid={`my-ticket-${ticket.id}`}>
-                <th scope="row">#{ticket.id}</th>
-                <td>{ticket.bikeCode}</td>
-                <td>{ticket.hub ?? 'Not at a hub'}</td>
-                <td>{ticketTypeName(ticket.type)}</td>
-                <td data-severity={ticket.severity}>{severityName(ticket.severity)}</td>
-                <td>{formatDateTime(ticket.slaDeadline)}</td>
-                <td className={ticket.outOfSla ? 'error' : undefined}>
-                  {ticket.outOfSla ? 'Yes' : 'No'}
-                </td>
-                <td>{ticket.description ?? ''}</td>
-                <td>
-                  <button
-                    type="button"
-                    id={`close-ticket-${ticket.id}`}
-                    aria-label={`Close ticket ${ticket.id} (${ticket.bikeCode})`}
-                    disabled={busy}
-                    onClick={() => close(ticket)}
-                  >
-                    Close
-                  </button>
-                </td>
+        <div className="table-scroll" tabIndex={0}>
+          <table id="my-tickets-table" aria-labelledby="technician-heading">
+            <caption className="muted">Critical first, then the nearest deadline</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ticket</th>
+                <th scope="col">E-bike</th>
+                <th scope="col">Hub</th>
+                <th scope="col">Type</th>
+                <th scope="col">Severity</th>
+                <th scope="col">Deadline</th>
+                <th scope="col">Out of SLA</th>
+                <th scope="col">Description</th>
+                <th scope="col">Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {tickets.data.map((ticket) => (
+                <tr key={ticket.id} data-testid={`my-ticket-${ticket.id}`}>
+                  <th scope="row">#{ticket.id}</th>
+                  <td>{ticket.bikeCode}</td>
+                  <td>{ticket.hub ?? 'Not at a hub'}</td>
+                  <td>{ticketTypeName(ticket.type)}</td>
+                  <td data-severity={ticket.severity}>
+                    <span className="badge">{severityName(ticket.severity)}</span>
+                  </td>
+                  <td>{formatDateTime(ticket.slaDeadline)}</td>
+                  <td className={ticket.outOfSla ? 'error' : undefined}>
+                    {ticket.outOfSla ? 'Yes' : 'No'}
+                  </td>
+                  <td>{ticket.description ?? ''}</td>
+                  <td>
+                    <button
+                      type="button"
+                      id={`close-ticket-${ticket.id}`}
+                      aria-label={`Close ticket ${ticket.id} (${ticket.bikeCode})`}
+                      disabled={busy}
+                      onClick={() => close(ticket)}
+                    >
+                      Close
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

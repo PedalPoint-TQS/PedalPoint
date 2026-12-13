@@ -53,6 +53,16 @@ function saveError(e: unknown, generic: string): string {
   return errorMessage(e, generic);
 }
 
+/** "Not available yet" (404) is a neutral note, not an error: the endpoint is planned (PDP-465, PDP-477). */
+function messageClass(httpStatus: number | undefined): string {
+  return httpStatus === 404 ? 'note' : 'error';
+}
+
+/** The same for the message of a failed save, which may start with the hub name. */
+function saveMessageClass(text: string): string {
+  return text.endsWith(NOT_AVAILABLE) ? 'note' : 'error';
+}
+
 type RuleTexts = Record<keyof UsageRules, string>;
 
 /** The rules as the texts of the form fields. */
@@ -92,11 +102,11 @@ export function BackofficePage() {
 function UsageRulesSection() {
   const rules = useApi(getUsageRules, []);
   return (
-    <section aria-labelledby="rules-heading" id="usage-rules">
+    <section className="card" aria-labelledby="rules-heading" id="usage-rules">
       <h2 id="rules-heading">Rules of use</h2>
       {rules.status === 'loading' && <p role="status">Loading the rules…</p>}
       {rules.status === 'error' && (
-        <p role="alert" className="error">
+        <p role="alert" className={messageClass(rules.httpStatus)}>
           {loadError(rules, 'Could not load the rules.')}
         </p>
       )}
@@ -138,7 +148,9 @@ function UsageRulesForm({ initial }: { initial: UsageRules }) {
   return (
     <form id="rules-form" aria-labelledby="rules-legend" onSubmit={handleSubmit} noValidate>
       <fieldset>
-        <legend id="rules-legend">Rules in force</legend>
+        <legend id="rules-legend" className="visually-hidden">
+          Rules in force
+        </legend>
         {RULE_FIELDS.map(({ key, label }) => (
           <div key={key} className="field">
             <label htmlFor={`rule-${key}`}>{label}</label>
@@ -154,7 +166,7 @@ function UsageRulesForm({ initial }: { initial: UsageRules }) {
         ))}
       </fieldset>
       {error && (
-        <p id="rules-error" role="alert" className="error">
+        <p id="rules-error" role="alert" className={saveMessageClass(error)}>
           {error}
         </p>
       )}
@@ -176,16 +188,16 @@ function HubCapacitySection() {
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <section aria-labelledby="capacity-heading" id="hub-capacity">
+    <section className="card" aria-labelledby="capacity-heading" id="hub-capacity">
       <h2 id="capacity-heading">Capacity of the hubs</h2>
       {hubs.status === 'loading' && <p role="status">Loading the hubs…</p>}
       {hubs.status === 'error' && (
-        <p role="alert" className="error">
+        <p role="alert" className={messageClass(hubs.httpStatus)}>
           {loadError(hubs, 'Could not load the hubs.')}
         </p>
       )}
       {error && (
-        <p id="capacity-error" role="alert" className="error">
+        <p id="capacity-error" role="alert" className={saveMessageClass(error)}>
           {error}
         </p>
       )}
@@ -195,31 +207,33 @@ function HubCapacitySection() {
         </p>
       )}
       {hubs.status === 'ok' && (
-        <table id="capacity-table" aria-labelledby="capacity-heading">
-          <thead>
-            <tr>
-              <th scope="col">Hub</th>
-              <th scope="col">Docks</th>
-              <th scope="col">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {hubs.data.map((hub) => (
-              <HubCapacityRow
-                key={hub.id}
-                hub={hub}
-                onSaved={(text) => {
-                  setError(null);
-                  setMessage(text);
-                }}
-                onFailed={(text) => {
-                  setMessage(null);
-                  setError(text);
-                }}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll" tabIndex={0}>
+          <table id="capacity-table" aria-labelledby="capacity-heading">
+            <thead>
+              <tr>
+                <th scope="col">Hub</th>
+                <th scope="col">Docks</th>
+                <th scope="col">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {hubs.data.map((hub) => (
+                <HubCapacityRow
+                  key={hub.id}
+                  hub={hub}
+                  onSaved={(text) => {
+                    setError(null);
+                    setMessage(text);
+                  }}
+                  onFailed={(text) => {
+                    setMessage(null);
+                    setError(text);
+                  }}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -312,27 +326,33 @@ function KpiSection() {
   }
 
   return (
-    <section aria-labelledby="kpi-heading" id="kpis">
+    <section className="card" aria-labelledby="kpi-heading" id="kpis">
       <h2 id="kpi-heading">KPIs</h2>
       <form id="kpi-period" aria-labelledby="kpi-legend" onSubmit={handleSubmit} noValidate>
-        <fieldset>
-          <legend id="kpi-legend">Period</legend>
-          <label htmlFor="kpi-from">First day</label>
-          <input
-            id="kpi-from"
-            type="date"
-            required
-            value={dates.from}
-            onChange={(e) => setDates((d) => ({ ...d, from: e.target.value }))}
-          />
-          <label htmlFor="kpi-to">Last day</label>
-          <input
-            id="kpi-to"
-            type="date"
-            required
-            value={dates.to}
-            onChange={(e) => setDates((d) => ({ ...d, to: e.target.value }))}
-          />
+        <fieldset className="fields-row">
+          <legend id="kpi-legend" className="visually-hidden">
+            Period
+          </legend>
+          <div className="field">
+            <label htmlFor="kpi-from">First day</label>
+            <input
+              id="kpi-from"
+              type="date"
+              required
+              value={dates.from}
+              onChange={(e) => setDates((d) => ({ ...d, from: e.target.value }))}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="kpi-to">Last day</label>
+            <input
+              id="kpi-to"
+              type="date"
+              required
+              value={dates.to}
+              onChange={(e) => setDates((d) => ({ ...d, to: e.target.value }))}
+            />
+          </div>
         </fieldset>
         {inputError && (
           <p id="kpi-input-error" role="alert" className="error">
@@ -346,7 +366,7 @@ function KpiSection() {
 
       {kpis.status === 'loading' && <p role="status">Loading the KPIs…</p>}
       {kpis.status === 'error' && (
-        <p id="kpi-error" role="alert" className="error">
+        <p id="kpi-error" role="alert" className={messageClass(kpis.httpStatus)}>
           {kpis.httpStatus === 400 && kpis.detail
             ? kpis.detail
             : loadError(kpis, 'Could not load the KPIs.')}
@@ -360,46 +380,68 @@ function KpiSection() {
 function KpiValues({ kpis }: { kpis: Kpis }) {
   const availability = kpis.availabilityRate;
   const belowTarget = availability !== null && availability < kpis.availabilityTarget;
+  // the longest bar is the busiest day; at least 1, so a period without trips has empty bars
+  const mostTrips = Math.max(1, ...kpis.tripsPerDay.map((day) => day.count));
   return (
     <>
-      <dl id="kpi-values">
-        <dt>Utilization</dt>
-        <dd data-testid="kpi-utilization">
-          {kpis.utilizationRate === null ? NO_DATA : formatPercent(kpis.utilizationRate)}
-        </dd>
-        <dt>Availability</dt>
-        <dd data-testid="kpi-availability" className={belowTarget ? 'below-target' : undefined}>
-          {availability === null ? NO_DATA : formatPercent(availability)}{' '}
-          <span className="muted">(target {formatPercent(kpis.availabilityTarget)})</span>
-          {belowTarget && <strong> Below the target</strong>}
-        </dd>
-        <dt>Mean time to repair</dt>
-        <dd data-testid="kpi-mttr">
-          {kpis.meanTimeToRepairHours === null
-            ? NO_DATA
-            : `${kpis.meanTimeToRepairHours.toFixed(1)} h`}
-        </dd>
+      <dl id="kpi-values" className="stat-tiles">
+        <div className="stat">
+          <dt>Utilization</dt>
+          <dd data-testid="kpi-utilization">
+            {kpis.utilizationRate === null ? NO_DATA : formatPercent(kpis.utilizationRate)}
+          </dd>
+        </div>
+        <div className={belowTarget ? 'stat stat-warning' : 'stat'}>
+          <dt>Availability</dt>
+          <dd data-testid="kpi-availability" className={belowTarget ? 'below-target' : undefined}>
+            {availability === null ? NO_DATA : formatPercent(availability)}{' '}
+            <span className="muted">(target {formatPercent(kpis.availabilityTarget)})</span>
+            {belowTarget && (
+              <>
+                {' '}
+                <span className="badge badge-warning">Below the target</span>
+              </>
+            )}
+          </dd>
+        </div>
+        <div className="stat">
+          <dt>Mean time to repair</dt>
+          <dd data-testid="kpi-mttr">
+            {kpis.meanTimeToRepairHours === null
+              ? NO_DATA
+              : `${kpis.meanTimeToRepairHours.toFixed(1)} h`}
+          </dd>
+        </div>
       </dl>
       {kpis.tripsPerDay.length === 0 ? (
-        <p id="no-trip-days">{NO_DATA}</p>
+        <p id="no-trip-days" className="empty">
+          {NO_DATA}
+        </p>
       ) : (
-        <table id="trips-per-day">
-          <caption>Trips per day</caption>
-          <thead>
-            <tr>
-              <th scope="col">Day</th>
-              <th scope="col">Trips</th>
-            </tr>
-          </thead>
-          <tbody>
-            {kpis.tripsPerDay.map((day) => (
-              <tr key={day.date} data-testid={`trips-${day.date}`}>
-                <th scope="row">{formatDay(day.date)}</th>
-                <td>{day.count}</td>
+        <div className="table-scroll table-narrow" tabIndex={0}>
+          <table id="trips-per-day" className="trips-table">
+            <caption>Trips per day</caption>
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col">Trips</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {kpis.tripsPerDay.map((day) => (
+                <tr key={day.date} data-testid={`trips-${day.date}`}>
+                  <th scope="row">{formatDay(day.date)}</th>
+                  <td>
+                    <span className="day-count">{day.count}</span>
+                    <span className="day-bar" aria-hidden="true">
+                      <span style={{ width: `${(day.count / mostTrips) * 100}%` }} />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );
@@ -408,32 +450,38 @@ function KpiValues({ kpis }: { kpis: Kpis }) {
 function MetricsSection() {
   const metrics = useApi(getMetrics, []);
   return (
-    <section aria-labelledby="metrics-heading" id="metrics">
+    <section className="card" aria-labelledby="metrics-heading" id="metrics">
       <h2 id="metrics-heading">Technical metrics</h2>
       {metrics.status === 'loading' && <p role="status">Loading the metrics…</p>}
       {metrics.status === 'error' && (
-        <p role="alert" className="error">
+        <p role="alert" className={messageClass(metrics.httpStatus)}>
           {loadError(metrics, 'Could not load the metrics.')}
         </p>
       )}
       {metrics.status === 'ok' && (
-        <dl id="metric-values">
-          <dt>API latency (95th percentile)</dt>
-          <dd data-testid="metric-latency">
-            {metrics.data.apiLatencyP95Ms === null
-              ? NO_DATA
-              : `${Math.round(metrics.data.apiLatencyP95Ms)} ms`}
-          </dd>
-          <dt>API error rate</dt>
-          <dd data-testid="metric-error-rate">
-            {metrics.data.errorRate === null ? NO_DATA : formatPercent(metrics.data.errorRate)}
-          </dd>
-          <dt>Telemetry delay (95th percentile)</dt>
-          <dd data-testid="metric-telemetry-lag">
-            {metrics.data.telemetryLagP95Seconds === null
-              ? NO_DATA
-              : `${metrics.data.telemetryLagP95Seconds.toFixed(1)} s`}
-          </dd>
+        <dl id="metric-values" className="stat-tiles">
+          <div className="stat">
+            <dt>API latency (95th percentile)</dt>
+            <dd data-testid="metric-latency">
+              {metrics.data.apiLatencyP95Ms === null
+                ? NO_DATA
+                : `${Math.round(metrics.data.apiLatencyP95Ms)} ms`}
+            </dd>
+          </div>
+          <div className="stat">
+            <dt>API error rate</dt>
+            <dd data-testid="metric-error-rate">
+              {metrics.data.errorRate === null ? NO_DATA : formatPercent(metrics.data.errorRate)}
+            </dd>
+          </div>
+          <div className="stat">
+            <dt>Telemetry delay (95th percentile)</dt>
+            <dd data-testid="metric-telemetry-lag">
+              {metrics.data.telemetryLagP95Seconds === null
+                ? NO_DATA
+                : `${metrics.data.telemetryLagP95Seconds.toFixed(1)} s`}
+            </dd>
+          </div>
         </dl>
       )}
     </section>

@@ -1,109 +1,717 @@
+/* PedalPoint theme (PDP-478): a dark theme, lime as the accent, Manrope for every text.
+   Contrast (WCAG AA, 4.5:1 for text), on the card #1E293B (the page #0F172A is darker, so higher):
+   --text 11.6:1, --text-muted 5.7:1 (4.0:1 on --line, so muted text never sits on a border colour),
+   --lime 9.7:1, --bg on --lime 11.8:1 (primary buttons), --sky 6.1:1.
+   On their tints over a card: lime 7.3:1, amber 6.6:1, red 4.6:1 and grey 4.6:1; the red and grey tints are
+   kept at 10–12% and the row hover darkens the row, so they never drop below 4.5:1. */
+
+/* ---------- tokens ---------- */
 :root {
-  font-family: system-ui, sans-serif;
+  color-scheme: dark;
+  --bg: #0f172a;
+  --card: #1e293b;
+  --line: #334155;
+  --text: #e2e8f0;
+  --text-strong: #fff;
+  --text-muted: #94a3b8;
+  --lime: #a3e635;
+  --lime-hover: #bef264;
+  --lime-tint: rgb(163 230 53 / 12%);
+  --amber: #fbbf24;
+  --amber-tint: rgb(251 191 36 / 12%);
+  --red: #f87171;
+  --red-tint: rgb(248 113 113 / 10%);
+  --sky: #38bdf8;
+  --sky-tint: rgb(56 189 248 / 12%);
+  --grey-tint: rgb(148 163 184 / 12%);
+  --radius-card: 16px;
+  --radius: 10px;
+  --font: 'Manrope', system-ui, sans-serif;
+  /* the header and the content share the same width and side padding */
+  --page-width: 64rem;
+  --page-pad: 1.5rem;
+  --field-width: 28rem;
+  /* line icons (24×24, stroke), drawn in the text colour with mask-image */
+  --icon-pin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E");
+  --icon-tray: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13h5l2 3h4l2-3h5'/%3E%3Cpath d='M5.5 5h13L21 13v6H3v-6z'/%3E%3C/svg%3E");
+  --icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E");
+
+  font-family: var(--font);
+  font-size: 100%;
+  font-weight: 400;
   line-height: 1.5;
-  color: #1a1a1a;
-  background: #fff;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* ---------- base ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 body {
   margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
 }
 main {
-  max-width: 40rem;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: 1rem;
+  padding: 2rem var(--page-pad) 4rem;
 }
-.app-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid #ddd;
+h1,
+h2,
+h3,
+legend {
+  line-height: 1.2;
+  color: var(--text-strong);
 }
-.app-title {
+h1 {
+  font-weight: 800;
+  font-size: 2rem;
+  margin: 0 0 1.5rem;
+}
+h2 {
   font-weight: 700;
-  color: inherit;
-  text-decoration: none;
+  font-size: 1.35rem;
+  margin: 2.5rem 0 1rem;
 }
-form {
-  display: grid;
-  gap: 0.5rem;
-  max-width: 22rem;
+/* the first heading of a page or of a card needs no space above */
+h1 + h2,
+.card > h2:first-child,
+form > h2:first-child {
+  margin-top: 0;
 }
-input,
-button {
-  font: inherit;
-  padding: 0.4rem 0.6rem;
+h3 {
+  font-weight: 700;
+  font-size: 1.1rem;
+  margin: 1.5rem 0 0.75rem;
+}
+a {
+  color: var(--lime);
+  font-weight: 600;
+  text-underline-offset: 0.15em;
+}
+a:hover {
+  color: var(--lime-hover);
 }
 :focus-visible {
-  outline: 3px solid #0a58ca;
+  outline: 3px solid var(--lime);
   outline-offset: 2px;
 }
+/* secondary text: hints, captions, "(target …)" */
+.muted,
+caption,
+small {
+  color: var(--text-muted);
+}
+/* read by screen readers, not shown */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- header ---------- */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  padding: 0.75rem max(var(--page-pad), calc((100% - var(--page-width)) / 2 + var(--page-pad)));
+  background: var(--card);
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+}
+.app-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 800;
+  font-size: 1.35rem;
+  color: var(--text-strong);
+  text-decoration: none;
+}
+.app-title:hover {
+  color: var(--text-strong);
+}
+.app-title .bike-mark {
+  color: var(--lime);
+}
+.app-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  flex: 1;
+}
+.app-nav a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  padding: 0.3rem 0;
+  border-bottom: 3px solid transparent;
+}
+.app-nav a:hover {
+  color: var(--text-strong);
+  border-bottom-color: var(--line);
+}
+.app-nav a[aria-current='page'] {
+  color: var(--lime);
+  border-bottom-color: var(--lime);
+}
+
+/* ---------- forms ---------- */
+form {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+fieldset {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  width: 100%;
+}
+legend {
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding: 0;
+  margin: 0 0 0.25rem;
+}
+label {
+  font-weight: 600;
+}
+/* a label above its own field */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  width: 100%;
+  max-width: var(--field-width);
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--lime);
+}
+/* two columns on a wide screen: shorter forms */
+.fields-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.25rem;
+  max-width: 44rem;
+}
+.fields-2 > .field-wide,
+.fields-2 > p,
+.fields-2 > button {
+  grid-column: 1 / -1;
+}
+/* fields side by side, as wide as they need */
+.fields-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.25rem;
+}
+.fields-row .field {
+  width: 15rem;
+}
+
+/* ---------- buttons: one filled main action, the row actions in outline ---------- */
+button {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.5rem 1.1rem;
+  color: var(--bg);
+  background: var(--lime);
+  border: 1px solid var(--lime);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+/* the only glow of the theme: a primary button under the pointer */
+button:hover:not(:disabled) {
+  background: var(--lime-hover);
+  border-color: var(--lime-hover);
+  box-shadow: 0 0 18px rgb(163 230 53 / 45%);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+fieldset > button,
+form > button {
+  justify-self: start;
+}
+/* secondary: the row actions and log out, transparent with a border, lime border on hover, no glow */
+td button,
+.item-list button,
+.button-ghost {
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border-color: var(--line);
+}
+td button,
+.item-list button {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.9rem;
+}
+td button:hover:not(:disabled),
+.item-list button:hover:not(:disabled),
+.button-ghost:hover:not(:disabled) {
+  color: var(--text-strong);
+  background: transparent;
+  border-color: var(--lime);
+  box-shadow: none;
+}
+
+/* ---------- messages: a box, said in words and not only by the colour ---------- */
+p.error,
+p.success,
+p.note {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid;
+  border-radius: var(--radius);
+  font-weight: 600;
+  justify-self: stretch;
+}
+p.error {
+  color: var(--red);
+  background: var(--red-tint);
+}
+p.success {
+  color: var(--lime);
+  background: var(--lime-tint);
+}
 .error {
-  color: #b00020;
+  color: var(--red);
 }
-.success {
-  color: #1b6e2a;
+/* information, not an error ("Not available yet") */
+p.note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--text-muted);
+  font-weight: 500;
 }
-.muted {
-  color: #555;
+p.note::before {
+  content: '';
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: currentColor;
+  mask: var(--icon-info) center / contain no-repeat;
+}
+/* an empty list or page: calm, muted, with a small icon */
+p.empty {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+  padding: 1rem 1.25rem;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+p.empty::before {
+  content: '';
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: currentColor;
+  mask: var(--icon-tray) center / contain no-repeat;
+}
+
+/* ---------- cards and lists ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 1.25rem 1.5rem;
+  margin: 0 0 2rem;
 }
 .hub-list,
 .bike-list {
-  padding-left: 1.25rem;
-}
-/* operator page only (PDP-51): the other pages keep their look */
-.fleet-page select {
-  font: inherit;
-  padding: 0.4rem 0.6rem;
-}
-.fleet-page fieldset {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
   display: grid;
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
 }
-.fleet-page table {
-  width: 100%;
-  border-collapse: collapse;
+.hub-list .card,
+.bike-list .card {
+  margin: 0;
 }
-.fleet-page caption {
-  text-align: left;
+.hub-list li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-top: 3px solid var(--lime);
 }
-.fleet-page th,
-.fleet-page td {
-  padding: 0.3rem 0.5rem;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
+.hub-list li::before {
+  content: '';
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-bottom: 0.25rem;
+  background: var(--lime);
+  mask: var(--icon-pin) center / contain no-repeat;
 }
-/* backoffice page only (PDP-461) */
-.backoffice-page fieldset {
-  display: grid;
-  gap: 0.5rem;
+.hub-list li:hover {
+  border-color: var(--lime);
 }
-.backoffice-page .field {
-  display: grid;
-  gap: 0.2rem;
-}
-.backoffice-page table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.backoffice-page caption {
-  text-align: left;
+.hub-list a {
   font-weight: 700;
+  font-size: 1.15rem;
 }
-.backoffice-page th,
-.backoffice-page td {
-  padding: 0.3rem 0.5rem;
-  border-bottom: 1px solid #ddd;
+.hub-list a::after {
+  /* the whole card opens the hub */
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.hub-docks {
+  color: var(--text-muted);
+}
+.bike-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.bike-list strong {
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--text-strong);
+}
+.bike-list .battery {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+.bike-list button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.battery-meter {
+  flex: none;
+  width: 3rem;
+  height: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.battery-level {
+  display: block;
+  height: 100%;
+  background: var(--lime);
+}
+.booking-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+.booking-forms .card {
+  margin: 0;
+}
+.item-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.item-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.item-list li:last-child {
+  border-bottom: 0;
+}
+
+/* login and register: one card in the middle */
+.login {
+  max-width: 28rem;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.login-brand .bike-mark {
+  width: 2.5rem;
+  height: auto;
+  color: var(--lime);
+}
+.login form .field,
+.login form input,
+.login form select {
+  width: 100%;
+  max-width: none;
+}
+
+/* ---------- tables ---------- */
+.table-scroll {
+  overflow-x: auto;
+  margin: 0.5rem 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+caption {
   text-align: left;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.9rem;
+}
+/* cells keep codes and dates on one line; a table too wide scrolls on its own */
+th,
+td {
+  white-space: nowrap;
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+thead th {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: var(--bg);
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+/* a subtle hover that darkens, so the labels keep their contrast */
+tbody tr:hover {
+  background: rgb(15 23 42 / 35%);
+}
+tbody th {
+  color: var(--text-strong);
+}
+td input {
+  width: auto;
+}
+/* the assign form of a ticket: email and button on one line */
+td form {
+  display: flex;
+  gap: 0.4rem;
+}
+td form input {
+  width: 9rem;
+}
+
+/* ---------- labels: state of an e-bike, severity of a ticket (the text stays) ---------- */
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: var(--grey-tint);
+}
+[data-state='AVAILABLE'] .badge {
+  color: var(--lime);
+  background: var(--lime-tint);
+}
+[data-state='CHARGING'] .badge {
+  color: var(--amber);
+  background: var(--amber-tint);
+}
+[data-state='MAINTENANCE'] .badge,
+[data-severity='CRITICAL'] .badge,
+.badge-warning {
+  color: var(--red);
+  background: var(--red-tint);
+}
+[data-state='IN_USE'] .badge,
+[data-state='RESERVED'] .badge {
+  color: var(--sky);
+  background: var(--sky-tint);
+}
+
+/* ---------- backoffice page (PDP-461) ---------- */
+/* rules of use: a grid of fields; the inputs line up even when a label takes two lines */
+#rules-form fieldset {
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  align-items: stretch;
+  gap: 1rem 1.5rem;
+  max-width: 48rem;
+}
+#rules-form .field {
+  justify-content: space-between;
+}
+#rules-form input {
+  max-width: 8rem;
 }
 .backoffice-page td input {
-  width: 5rem;
+  width: 6rem;
 }
-.backoffice-page dd {
-  margin: 0 0 0.5rem;
-  font-size: 1.25rem;
+/* a long hub name may wrap, so the Save button stays in view on a phone */
+#capacity-table th[scope='row'] {
+  white-space: normal;
 }
-/* below the SLA target: said in words too ("Below the target"), not only by the colour */
-.backoffice-page .below-target {
-  color: #b00020;
+/* KPIs and metrics: stat tiles, the number large and the label small */
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+.stat {
+  padding: 1rem 1.25rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--lime);
+  border-radius: var(--radius);
+}
+.stat dt {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.stat dd {
+  margin: 0.25rem 0 0;
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+.stat dd .muted {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.stat dd .badge {
+  margin-top: 0.35rem;
+}
+/* below the SLA target: the label says it in words, the tile gets a red top (lime at or above) */
+.stat-warning {
+  border-top-color: var(--red);
+}
+/* period: the two days and "Show" on one line */
+#kpi-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.25rem;
+}
+#kpi-period fieldset {
+  width: auto;
+}
+#kpi-period p {
+  flex-basis: 100%;
+}
+/* trips per day: a narrow table with a bar per day */
+/* the frame of the trips table is as narrow as the table */
+.table-narrow {
+  max-width: 30rem;
+}
+.trips-table td {
+  white-space: nowrap;
+}
+.day-count {
+  display: inline-block;
+  min-width: 3ch;
+}
+.day-bar {
+  display: inline-block;
+  vertical-align: middle;
+  width: calc(100% - 4ch);
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--bg);
+}
+.day-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--lime);
+}
+
+/* ---------- phone: one column ---------- */
+@media (max-width: 700px) {
+  :root {
+    --page-pad: 1rem;
+  }
+  main {
+    padding-top: 1.25rem;
+  }
+  h1 {
+    font-size: 1.6rem;
+  }
+  .app-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+  #logout-button {
+    margin-left: auto;
+  }
+  .card {
+    padding: 1rem;
+  }
+  .hub-list,
+  .bike-list,
+  .booking-forms,
+  .fields-2,
+  .stat-tiles,
+  #rules-form fieldset {
+    grid-template-columns: 1fr;
+  }
+  .fields-row .field {
+    width: 100%;
+  }
+  input,
+  select,
+  textarea,
+  #rules-form input {
+    max-width: none;
+  }
+  form > button,
+  fieldset > button {
+    justify-self: stretch;
+  }
 }

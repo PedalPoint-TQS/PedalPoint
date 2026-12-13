@@ -1,5 +1,6 @@
-import { Link, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from './auth';
+import { BikeMark } from './BikeMark';
 import { canManageFleet, canManageService, isTechnician } from './roles';
 
 /** Header with the log out button, shown on the pages that need login. */
@@ -16,41 +17,33 @@ export function Layout() {
     <>
       <header className="app-header">
         <Link to="/hubs" className="app-title">
+          <BikeMark />
           PedalPoint
         </Link>
-        <nav aria-label="Main">
-          <Link to="/hubs" id="nav-hubs">
+        <nav aria-label="Main" className="app-nav">
+          <NavLink to="/hubs" id="nav-hubs">
             Hubs
-          </Link>{' '}
-          <Link to="/activity" id="nav-activity">
+          </NavLink>
+          <NavLink to="/activity" id="nav-activity">
             My activity
-          </Link>
+          </NavLink>
           {canManageFleet(roles) && (
-            <>
-              {' '}
-              <Link to="/operator" id="nav-fleet">
-                Fleet
-              </Link>
-            </>
+            <NavLink to="/operator" id="nav-fleet">
+              Fleet
+            </NavLink>
           )}
           {isTechnician(roles) && (
-            <>
-              {' '}
-              <Link to="/technician" id="nav-tickets">
-                My tickets
-              </Link>
-            </>
+            <NavLink to="/technician" id="nav-tickets">
+              My tickets
+            </NavLink>
           )}
           {canManageService(roles) && (
-            <>
-              {' '}
-              <Link to="/backoffice" id="nav-backoffice">
-                Backoffice
-              </Link>
-            </>
+            <NavLink to="/backoffice" id="nav-backoffice">
+              Backoffice
+            </NavLink>
           )}
         </nav>
-        <button type="button" id="logout-button" onClick={handleLogOut}>
+        <button type="button" id="logout-button" className="button-ghost" onClick={handleLogOut}>
           Log out
         </button>
       </header>

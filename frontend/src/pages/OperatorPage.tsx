@@ -184,51 +184,55 @@ function FleetManagement() {
         </p>
       )}
 
-      <section aria-labelledby="fleet-list-heading" id="fleet">
+      <section className="card" aria-labelledby="fleet-list-heading" id="fleet">
         <h2 id="fleet-list-heading">E-bikes</h2>
         <form
           id="fleet-filter"
           aria-label="Filter the e-bikes"
           onSubmit={(e) => e.preventDefault()}
         >
-          <fieldset>
-            <legend>Filter</legend>
-            <label htmlFor="filter-hub">Filter by hub</label>
-            <select
-              id="filter-hub"
-              value={filter.hubId ?? ''}
-              onChange={(e) =>
-                setFilter((f) => ({
-                  ...f,
-                  hubId: e.target.value ? Number(e.target.value) : undefined,
-                }))
-              }
-            >
-              <option value="">All hubs</option>
-              {hubList.map((hub) => (
-                <option key={hub.id} value={hub.id}>
-                  {hub.name}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="filter-state">Filter by state</label>
-            <select
-              id="filter-state"
-              value={filter.state ?? ''}
-              onChange={(e) =>
-                setFilter((f) => ({
-                  ...f,
-                  state: e.target.value ? (e.target.value as BikeState) : undefined,
-                }))
-              }
-            >
-              <option value="">All states</option>
-              {STATES.map((state) => (
-                <option key={state} value={state}>
-                  {STATE_LABELS[state]}
-                </option>
-              ))}
-            </select>
+          <fieldset className="fields-row">
+            <legend className="visually-hidden">Filter</legend>
+            <div className="field">
+              <label htmlFor="filter-hub">Filter by hub</label>
+              <select
+                id="filter-hub"
+                value={filter.hubId ?? ''}
+                onChange={(e) =>
+                  setFilter((f) => ({
+                    ...f,
+                    hubId: e.target.value ? Number(e.target.value) : undefined,
+                  }))
+                }
+              >
+                <option value="">All hubs</option>
+                {hubList.map((hub) => (
+                  <option key={hub.id} value={hub.id}>
+                    {hub.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="filter-state">Filter by state</label>
+              <select
+                id="filter-state"
+                value={filter.state ?? ''}
+                onChange={(e) =>
+                  setFilter((f) => ({
+                    ...f,
+                    state: e.target.value ? (e.target.value as BikeState) : undefined,
+                  }))
+                }
+              >
+                <option value="">All states</option>
+                {STATES.map((state) => (
+                  <option key={state} value={state}>
+                    {STATE_LABELS[state]}
+                  </option>
+                ))}
+              </select>
+            </div>
           </fieldset>
         </form>
 
@@ -239,56 +243,60 @@ function FleetManagement() {
           </p>
         )}
         {fleet.status === 'ok' && fleet.data.length === 0 && (
-          <p id="no-fleet-bikes">No e-bikes match.</p>
+          <p id="no-fleet-bikes" className="empty">
+            No e-bikes match.
+          </p>
         )}
         {fleet.status === 'ok' && fleet.data.length > 0 && (
-          <table id="fleet-table" aria-labelledby="fleet-list-heading">
-            <caption className="muted">Ordered by hub, then code</caption>
-            <thead>
-              <tr>
-                <th scope="col">Code</th>
-                <th scope="col">Type</th>
-                <th scope="col">State</th>
-                <th scope="col">Battery</th>
-                <th scope="col">Hub</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fleet.data.map((bike) => (
-                <tr key={bike.id} data-testid={`fleet-bike-${bike.code}`}>
-                  <th scope="row">{bike.code}</th>
-                  <td>{typeName(bike.type)}</td>
-                  <td data-testid={`fleet-state-${bike.code}`} data-state={bike.state}>
-                    {STATE_LABELS[bike.state] ?? bike.state}
-                  </td>
-                  <td>{bike.batteryLevel}%</td>
-                  <td>{bike.hub ?? 'On a trip'}</td>
-                  <td>
-                    {bike.state === 'RETIRED' ? (
-                      <button
-                        type="button"
-                        id={`reactivate-${bike.code}`}
-                        aria-label={`Reactivate ${bike.code}`}
-                        disabled={busy}
-                        onClick={() => reactivate(bike)}
-                      >
-                        Reactivate
-                      </button>
-                    ) : (
-                      <RetireButton bike={bike} busy={busy} onRetire={retire} />
-                    )}
-                  </td>
+          <div className="table-scroll" tabIndex={0}>
+            <table id="fleet-table" aria-labelledby="fleet-list-heading">
+              <caption className="muted">Ordered by hub, then code</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Battery</th>
+                  <th scope="col">Hub</th>
+                  <th scope="col">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {fleet.data.map((bike) => (
+                  <tr key={bike.id} data-testid={`fleet-bike-${bike.code}`}>
+                    <th scope="row">{bike.code}</th>
+                    <td>{typeName(bike.type)}</td>
+                    <td data-testid={`fleet-state-${bike.code}`} data-state={bike.state}>
+                      <span className="badge">{STATE_LABELS[bike.state] ?? bike.state}</span>
+                    </td>
+                    <td>{bike.batteryLevel}%</td>
+                    <td>{bike.hub ?? 'On a trip'}</td>
+                    <td>
+                      {bike.state === 'RETIRED' ? (
+                        <button
+                          type="button"
+                          id={`reactivate-${bike.code}`}
+                          aria-label={`Reactivate ${bike.code}`}
+                          disabled={busy}
+                          onClick={() => reactivate(bike)}
+                        >
+                          Reactivate
+                        </button>
+                      ) : (
+                        <RetireButton bike={bike} busy={busy} onRetire={retire} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
       <RegisterForm hubs={hubList} hubsFailed={hubs.status === 'error'} onRegistered={registered} />
 
-      <section aria-labelledby="tickets-heading" id="maintenance-tickets">
+      <section className="card" aria-labelledby="tickets-heading" id="maintenance-tickets">
         <h2 id="tickets-heading">Maintenance tickets</h2>
         <OpenTickets
           tickets={tickets}
@@ -405,7 +413,7 @@ function RegisterForm({
   }
 
   return (
-    <section aria-labelledby="register-heading">
+    <section className="card" aria-labelledby="register-heading">
       <h2 id="register-heading">Register an e-bike</h2>
       <form
         id="register-bike-form"
@@ -413,52 +421,62 @@ function RegisterForm({
         onSubmit={handleSubmit}
         noValidate
       >
-        <fieldset>
-          <legend id="register-legend">New e-bike</legend>
-          <label htmlFor="register-code">Code</label>
-          <input
-            id="register-code"
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
-          <label htmlFor="register-type">Type</label>
-          <select
-            id="register-type"
-            value={type}
-            onChange={(e) => setType(e.target.value as BikeType)}
-          >
-            {TYPE_ORDER.map((t) => (
-              <option key={t} value={t}>
-                {typeName(t)}
-              </option>
-            ))}
-          </select>
-          <label htmlFor="register-battery">Battery (%)</label>
-          <input
-            id="register-battery"
-            type="number"
-            min={0}
-            max={100}
-            step={1}
-            required
-            value={battery}
-            onChange={(e) => setBattery(e.target.value)}
-          />
-          <label htmlFor="register-hub">Hub</label>
-          <select
-            id="register-hub"
-            required
-            value={hubId}
-            onChange={(e) => setHubId(e.target.value)}
-          >
-            <option value="">Choose a hub</option>
-            {hubs.map((hub) => (
-              <option key={hub.id} value={hub.id}>
-                {hub.name}
-              </option>
-            ))}
-          </select>
+        <fieldset className="fields-2">
+          <legend id="register-legend" className="visually-hidden">
+            New e-bike
+          </legend>
+          <div className="field">
+            <label htmlFor="register-code">Code</label>
+            <input
+              id="register-code"
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="register-type">Type</label>
+            <select
+              id="register-type"
+              value={type}
+              onChange={(e) => setType(e.target.value as BikeType)}
+            >
+              {TYPE_ORDER.map((t) => (
+                <option key={t} value={t}>
+                  {typeName(t)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="register-battery">Battery (%)</label>
+            <input
+              id="register-battery"
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              required
+              value={battery}
+              onChange={(e) => setBattery(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="register-hub">Hub</label>
+            <select
+              id="register-hub"
+              required
+              value={hubId}
+              onChange={(e) => setHubId(e.target.value)}
+            >
+              <option value="">Choose a hub</option>
+              {hubs.map((hub) => (
+                <option key={hub.id} value={hub.id}>
+                  {hub.name}
+                </option>
+              ))}
+            </select>
+          </div>
           {hubsFailed && (
             <p id="hubs-error" role="alert" className="error">
               {HUBS_FAILED}

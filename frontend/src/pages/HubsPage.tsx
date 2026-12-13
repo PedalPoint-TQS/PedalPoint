@@ -14,13 +14,17 @@ export function HubsPage() {
           Could not load the hubs.
         </p>
       )}
-      {hubs.status === 'ok' && hubs.data.length === 0 && <p>There are no hubs yet.</p>}
+      {hubs.status === 'ok' && hubs.data.length === 0 && (
+        <p className="empty">There are no hubs yet.</p>
+      )}
       {hubs.status === 'ok' && hubs.data.length > 0 && (
         <ul id="hub-list" className="hub-list">
           {hubs.data.map((hub) => (
-            <li key={hub.id} data-testid={`hub-${hub.id}`}>
+            <li key={hub.id} data-testid={`hub-${hub.id}`} className="card">
               <Link to={`/hubs/${hub.id}`}>{hub.name}</Link>
-              <span className="muted"> · capacity {hub.capacity}</span>
+              {/* read as "capacity 15 docks"; only "15 docks" is shown */}
+              <span className="visually-hidden"> · capacity </span>
+              <span className="hub-docks">{hub.capacity} docks</span>
             </li>
           ))}
         </ul>
