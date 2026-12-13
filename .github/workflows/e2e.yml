@@ -27,8 +27,13 @@ jobs:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
       # the stack without the simulator: the tests send the telemetry of the e-bikes themselves, so a trip ends where
       # the test locks the e-bike (and no e-bike starts charging during the tests)
+      # with the demo data (PDP-53), so the backoffice test can log in as demo-manager@ua.pt (PDP-461); without the
+      # secret the stack starts without it and that test is skipped
       - name: Start the stack
         run: docker compose up -d --build frontend
+        env:
+          PEDALPOINT_DEMO_ENABLED: ${{ secrets.PEDALPOINT_DEMO_PASSWORD != '' }}
+          PEDALPOINT_DEMO_PASSWORD: ${{ secrets.PEDALPOINT_DEMO_PASSWORD }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -51,6 +56,8 @@ jobs:
       - name: Run the Playwright tests
         working-directory: frontend
         run: npm run test:e2e
+        env:
+          E2E_MANAGER_PASSWORD: ${{ secrets.PEDALPOINT_DEMO_PASSWORD }}
       - name: Upload the Playwright report
         if: always()
         uses: actions/upload-artifact@v7

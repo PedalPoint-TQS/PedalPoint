@@ -1,7 +1,11 @@
 package tqs.ua.pedalpoint.backend.bike;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,6 +16,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
@@ -67,6 +72,13 @@ public class Bike {
     @Column(nullable = false)
     private long version;
 
+    /**
+     * History of the state (PDP-459), written only by {@link #changeState}. Lazy and never read by the application:
+     * a change added to the uninitialized collection is queued and persisted at flush without loading the history.
+     */
+    @OneToMany(mappedBy = "bike", cascade = CascadeType.PERSIST, fetch = FetchType.LAZY)
+    private List<BikeStateChange> stateChanges = new ArrayList<>();
+
     protected Bike() {
         // for JPA
     }
@@ -74,9 +86,9 @@ public class Bike {
     public Bike(String code, BikeType type, BikeState state, int batteryLevel, Hub hub) {
         this.code = code;
         this.type = type;
-        this.state = state;
         this.batteryLevel = batteryLevel;
         this.hub = hub;
+        changeState(state);
     }
 
     public Long getId() {
@@ -137,9 +149,9 @@ public class Bike {
             this.hub = reportedHub;
         }
         if (state == BikeState.AVAILABLE && battery < minBattery) {
-            this.state = BikeState.CHARGING;
+            changeState(BikeState.CHARGING);
         } else if (state == BikeState.CHARGING && battery >= minBattery) {
-            this.state = BikeState.AVAILABLE;
+            changeState(BikeState.AVAILABLE);
         }
     }
 
@@ -148,7 +160,7 @@ public class Bike {
      * cleared, so the trip can only end after a new reading that says the e-bike is locked at a hub.
      */
     public void startTrip() {
-        this.state = BikeState.IN_USE;
+        changeState(BikeState.IN_USE);
         this.hub = null;
         this.reportedHub = null;
         this.lockState = null;
@@ -160,7 +172,7 @@ public class Bike {
      */
     public void endTripAt(Hub endHub, int minBattery) {
         this.hub = endHub;
-        this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
+        changeState(parkedState(minBattery));
     }
 
     /**
@@ -168,15 +180,16 @@ public class Bike {
      * listed and does not take a dock. The service decides which states can be retired.
      */
     public void retire() {
-        this.state = BikeState.RETIRED;
+        changeState(BikeState.RETIRED);
     }
 
     /**
      * Brings a retired e-bike back (US-18, R27): AVAILABLE, or CHARGING when its battery is below
-     * {@code minBattery}.
+     * {@code minBattery}. With an open maintenance ticket it goes straight to MAINTENANCE (R19), so the history has
+     * one change and no AVAILABLE period that never existed.
      */
-    public void reactivate(int minBattery) {
-        this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
+    public void reactivate(int minBattery, boolean hasOpenTicket) {
+        changeState(hasOpenTicket ? BikeState.MAINTENANCE : parkedState(minBattery));
     }
 
     /** Assigns the e-bike to a booking 10 minutes before its start (US-05, R6): only an AVAILABLE e-bike. */
@@ -184,13 +197,13 @@ public class Bike {
         if (state != BikeState.AVAILABLE) {
             throw new IllegalStateException("Only an AVAILABLE e-bike can be reserved, " + code + " is " + state);
         }
-        this.state = BikeState.RESERVED;
+        changeState(BikeState.RESERVED);
     }
 
     /** The booking of a RESERVED e-bike was cancelled or expired: it is AVAILABLE again. */
     public void release() {
         if (state == BikeState.RESERVED) {
-            this.state = BikeState.AVAILABLE;
+            changeState(BikeState.AVAILABLE);
         }
     }
 
@@ -202,7 +215,7 @@ public class Bike {
         if (state != BikeState.AVAILABLE && state != BikeState.CHARGING && state != BikeState.MAINTENANCE) {
             throw new IllegalStateException("A " + state + " e-bike cannot go to maintenance, " + code);
         }
-        this.state = BikeState.MAINTENANCE;
+        changeState(BikeState.MAINTENANCE);
     }
 
     /**
@@ -211,7 +224,26 @@ public class Bike {
      */
     public void endMaintenance(int minBattery) {
         if (state == BikeState.MAINTENANCE) {
-            this.state = batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
+            changeState(parkedState(minBattery));
         }
+    }
+
+    /** The state changes recorded since this object was created or loaded; for tests, never for the history. */
+    List<BikeStateChange> stateChanges() {
+        return Collections.unmodifiableList(stateChanges);
+    }
+
+    /** State of a parked e-bike that is free to use: CHARGING below {@code minBattery}, otherwise AVAILABLE (R23). */
+    private BikeState parkedState(int minBattery) {
+        return batteryLevel < minBattery ? BikeState.CHARGING : BikeState.AVAILABLE;
+    }
+
+    /** The only place where the state changes, so that every change is recorded (PDP-459); no record without one. */
+    private void changeState(BikeState next) {
+        if (next == state) {
+            return;
+        }
+        stateChanges.add(new BikeStateChange(this, state, next));
+        this.state = next;
     }
 }
