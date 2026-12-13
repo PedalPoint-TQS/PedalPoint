@@ -7,6 +7,7 @@ import { HubsPage } from './pages/HubsPage';
 import { LoginPage } from './pages/LoginPage';
 import { OperatorPage } from './pages/OperatorPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { TechnicianPage } from './pages/TechnicianPage';
 
 export function App() {
   return (
@@ -19,6 +20,7 @@ export function App() {
           <Route path="/hubs/:hubId" element={<HubBikesPage />} />
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="/operator" element={<OperatorPage />} />
+          <Route path="/technician" element={<TechnicianPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/hubs" replace />} />

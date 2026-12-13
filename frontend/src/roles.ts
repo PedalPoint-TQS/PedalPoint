@@ -19,3 +19,8 @@ export function rolesOf(token: string | null): string[] {
 export function canManageFleet(roles: string[]): boolean {
   return roles.includes('OPERATOR') || roles.includes('ADMIN');
 }
+
+/** Technicians work on the tickets assigned to them (GET /api/technician/tickets). */
+export function isTechnician(roles: string[]): boolean {
+  return roles.includes('TECHNICIAN');
+}

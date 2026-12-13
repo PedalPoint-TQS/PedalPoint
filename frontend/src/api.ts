@@ -180,6 +180,29 @@ export function getMyTrips(token: string | null): Promise<Trip[]> {
   return request<Trip[]>('/api/trips', {}, token);
 }
 
+export type ChargeType = 'DEPOSIT' | 'OVERTIME';
+export type ChargeStatus = 'HELD' | 'RELEASED' | 'CHARGED' | 'FAILED';
+
+/** A charge of the logged-in user (GET /api/me/charges). */
+export interface Charge {
+  id: number;
+  type: ChargeType;
+  /** In euros, e.g. 20.00. */
+  amount: number;
+  status: ChargeStatus;
+  /** Null for a refused deposit (no trip was started). */
+  tripId: number | null;
+  /** The minutes over the included time, for an OVERTIME charge. */
+  overtimeMinutes: number | null;
+  createdAt: string;
+  releasedAt: string | null;
+}
+
+/** GET /api/me/charges: the user's charges, the most recent first. */
+export function getMyCharges(token: string | null): Promise<Charge[]> {
+  return request<Charge[]>('/api/me/charges', {}, token);
+}
+
 /**
  * POST /api/trips/{id}/end: the backend ends the trip at the hub where the e-bike is reported
  * LOCKED; 409 when it is not locked at a hub or the hub is full (`suggestedHub`).
@@ -237,4 +260,69 @@ export function retireBike(id: number, token: string | null): Promise<FleetBike>
 /** POST /api/operator/bikes/{id}/reactivate: 409 when it is not retired or its hub is full. */
 export function reactivateBike(id: number, token: string | null): Promise<FleetBike> {
   return request<FleetBike>(`/api/operator/bikes/${id}/reactivate`, sendJson('POST'), token);
+}
+
+export type TicketType = 'REPAIR' | 'BATTERY_SWAP';
+export type TicketSeverity = 'CRITICAL' | 'NORMAL';
+export type TicketStatus = 'OPEN' | 'CLOSED';
+
+/** A maintenance ticket (GET /api/operator/tickets, GET /api/technician/tickets). */
+export interface Ticket {
+  id: number;
+  bikeId: number;
+  bikeCode: string;
+  /** Null while the e-bike is not parked at a hub. */
+  hub: string | null;
+  type: TicketType;
+  severity: TicketSeverity;
+  description: string | null;
+  status: TicketStatus;
+  openedAt: string;
+  slaDeadline: string;
+  technicianEmail: string | null;
+  closedAt: string | null;
+  /** Open past its deadline, or closed late. */
+  outOfSla: boolean;
+  /** Closed after its deadline. */
+  slaBreached: boolean;
+}
+
+export interface NewTicket {
+  bikeCode: string;
+  type: TicketType;
+  severity: TicketSeverity;
+  description?: string;
+}
+
+/** GET /api/operator/tickets: critical first, then the nearest deadline; OPERATOR or ADMIN. */
+export function getTickets(status: TicketStatus, token: string | null): Promise<Ticket[]> {
+  return request<Ticket[]>(`/api/operator/tickets?status=${status}`, {}, token);
+}
+
+/** POST /api/operator/tickets: 201; 400 invalid data, 404 unknown e-bike, 409 e-bike reserved, in use or retired. */
+export function openTicket(ticket: NewTicket, token: string | null): Promise<Ticket> {
+  return request<Ticket>('/api/operator/tickets', sendJson('POST', ticket), token);
+}
+
+/** PUT /api/operator/tickets/{id}/technician: 404 unknown ticket or account, 409 not a technician or closed. */
+export function assignTicket(
+  id: number,
+  technicianEmail: string,
+  token: string | null,
+): Promise<Ticket> {
+  return request<Ticket>(
+    `/api/operator/tickets/${id}/technician`,
+    sendJson('PUT', { technicianEmail }),
+    token,
+  );
+}
+
+/** GET /api/technician/tickets: the open tickets of the logged-in technician, critical first. */
+export function getMyTickets(token: string | null): Promise<Ticket[]> {
+  return request<Ticket[]>('/api/technician/tickets', {}, token);
+}
+
+/** POST /api/technician/tickets/{id}/close: 403 not assigned to me, 409 already closed. */
+export function closeTicket(id: number, token: string | null): Promise<Ticket> {
+  return request<Ticket>(`/api/technician/tickets/${id}/close`, sendJson('POST'), token);
 }
