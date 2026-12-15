@@ -5,10 +5,11 @@ import static org.awaitility.Awaitility.await;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.eclipse.paho.client.mqttv3.MqttClient;
+import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.slf4j.LoggerFactory;
@@ -71,8 +72,13 @@ public class TelemetrySteps {
         // the scenarios refer to these two e-bikes; EB-001 is set up again by the Given steps
         parkedBike("EB-001", 100, DEFAULT_HUB);
         parkedBike("EB-002", 100, DEFAULT_HUB);
-        publisher = new MqttClient(mqttProperties.brokerUrl(), "bdd-publisher", new MemoryPersistence());
-        publisher.connect();
+        // a client id of its own, so that a session left by an earlier scenario cannot take this one over
+        publisher = new MqttClient(mqttProperties.brokerUrl(), "bdd-publisher-" + UUID.randomUUID(),
+                new MemoryPersistence());
+        MqttConnectOptions options = new MqttConnectOptions();
+        options.setCleanSession(true);
+        options.setAutomaticReconnect(true);
+        publisher.connect(options);
     }
 
     @After(value = "@US-20 or @US-21 or @US-07 or @US-39 or @US-12", order = 20_000)
@@ -171,8 +177,13 @@ public class TelemetrySteps {
         awaitProcessed();
     }
 
+    /**
+     * If the broker dropped the connection, the publisher reconnects on its own; publishing before that would fail
+     * with "Client is not connected", so the step waits for the connection first.
+     */
     private void send(String topic, String payload) throws Exception {
         published = true;
+        await().atMost(Duration.ofSeconds(10)).until(publisher::isConnected);
         MqttMessage message = new MqttMessage(payload.getBytes(StandardCharsets.UTF_8));
         message.setQos(1);
         publisher.publish(topic, message);
@@ -180,14 +191,23 @@ public class TelemetrySteps {
 
     /**
      * Messages of one publisher are handled in order, so once a message for an unknown e-bike has been
-     * logged by the service, everything published before it has been processed.
+     * logged by the service, everything published before it has been processed. Each call uses its own marker,
+     * so a log line of an earlier call cannot be taken for this one.
      */
     private void awaitProcessed() throws Exception {
-        int seen = serviceLog.list.size();
-        send("pedalpoint/bikes/" + SYNC_BIKE + "/telemetry", "{\"battery\":1}");
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(
-                List.copyOf(serviceLog.list).subList(seen, serviceLog.list.size()))
-                .anyMatch(event -> event.getFormattedMessage().contains(SYNC_BIKE)));
+        String marker = SYNC_BIKE + "-" + UUID.randomUUID();
+        send("pedalpoint/bikes/" + marker + "/telemetry", "{\"battery\":1}");
+        await().atMost(Duration.ofSeconds(10)).until(() -> logged(serviceLog, marker));
+    }
+
+    /**
+     * The MQTT thread appends to the log while the test thread reads it. ListAppender appends while holding its own
+     * lock, so the list is read under the same lock; reading it without the lock can fail with an exception.
+     */
+    private static boolean logged(ListAppender<ILoggingEvent> appender, String text) {
+        synchronized (appender) {
+            return appender.list.stream().anyMatch(event -> event.getFormattedMessage().contains(text));
+        }
     }
 
     private static String json(Map<String, String> row) {
