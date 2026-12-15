@@ -8,7 +8,7 @@ PedalPoint: e-bike sharing for a university campus (fictional client Ria Nova Un
 ## Layout
 - `backend/` Spring Boot service (package `tqs.ua.pedalpoint.backend`, one sub-package per domain area, e.g. `hub`)
 - `simulator/` Java 21 fleet simulator (package `tqs.ua.pedalpoint.simulator`): publishes telemetry over MQTT and charges docked e-bikes 1% per tick; `./mvnw -B verify` from `simulator/`
-- `infra/` configuration of the containers (Mosquitto)
+- `infra/` configuration of the containers (Mosquitto, Prometheus, Grafana: dashboard and alert rules as code, PDP-464) and `deploy/deploy.sh`
 - `frontend/` React + Vite + TypeScript web app, served by Nginx (which proxies `/api` to the backend); from `frontend/`: `npm ci`, `npm run lint`, `npm test`, `npm run build`
 - `docs/` reports; `.github/` workflows and PR template
 ## Commands (run from `backend/`)

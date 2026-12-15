@@ -1,0 +1,183 @@
+# Alert rules on the SLOs (PDP-464), provisioned as code. They show in Grafana under Alerting -> Alert rules (folder
+# PedalPoint). No contact point sends them anywhere yet: the VM has no mail server (see docs/observability.md).
+# The expressions are the ones of the dashboard (dashboards/slo.json). With no data (no traffic) a rule stays OK,
+# except the backend that does not answer: a backend that is not scraped is a down backend.
+# The dashboard shows the availability of the SLO (99%); the alert fires when the backend is down for 2 minutes, so
+# that a deployment (a restart of about a minute) does not fire it.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: slo
+    folder: PedalPoint
+    interval: 1m
+    rules:
+      - uid: slo-1-hub-bikes
+        title: "SLO1: hub e-bikes list p95 above 300 ms"
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "GET /api/hubs/{id}/bikes p95 is above 300 ms for 5 minutes"
+        labels:
+          severity: warning
+          slo: "1"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{method="GET",uri="/api/hubs/{hubId}/bikes"}[5m])))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0.3]}
+      - uid: slo-2-book-unlock
+        title: "SLO2: booking and unlock p95 above 800 ms"
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Create booking and unlock p95 is above 800 ms for 5 minutes"
+        labels:
+          severity: warning
+          slo: "2"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{method="POST",uri=~"/api/bookings|/api/trips"}[5m])))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0.8]}
+      - uid: slo-3-errors
+        title: "SLO3: more than 1% of 5xx responses"
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "More than 1% of the API responses are 5xx for 5 minutes"
+        labels:
+          severity: critical
+          slo: "3"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'sum(rate(pedalpoint_api_server_errors_seconds_count[5m])) / sum(rate(pedalpoint_api_latency_seconds_count[5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [0.01]}
+      - uid: slo-4-telemetry-lag
+        title: "SLO4: telemetry delay p95 above 5 s"
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Telemetry delay p95 is above 5 s for 5 minutes"
+        labels:
+          severity: warning
+          slo: "4"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(pedalpoint_telemetry_lag_seconds_bucket[5m])))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [5]}
+      - uid: slo-5-availability
+        title: "SLO5: the backend does not answer"
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "Prometheus could not scrape the backend for 2 minutes (a deployment restarts it in less)"
+        labels:
+          severity: critical
+          slo: "5"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'up{job="backend"}'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: lt, params: [1]}

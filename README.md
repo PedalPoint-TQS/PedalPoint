@@ -34,7 +34,7 @@ All members are also developers.
 - Jira backlog: https://pedalpoint.atlassian.net/jira/software/projects/PDP/boards/1/backlog
 - API documentation (Swagger UI): http://deti-tqs-21.ua.pt/swagger-ui.html (UA network or VPN); the OpenAPI document is at `/v3/api-docs`. Log in with `POST /api/auth/login`, then press *Authorize* and paste the token to try the protected endpoints.
 - Static analysis dashboard (SonarCloud): https://sonarcloud.io/summary/new_code?id=irisslucas_PedalPoint
-- Observability dashboard: _(to add)_
+- Observability dashboard (Grafana, SLOs and alerts): http://deti-tqs-21.ua.pt/grafana/ (UA network or VPN; user `admin`); how it works in [docs/observability.md](docs/observability.md)
 - Deployed application: http://deti-tqs-21.ua.pt (UA network or VPN)
  
 ## Repository structure
@@ -43,7 +43,7 @@ All members are also developers.
 backend/     Spring Boot service (Java 21)
 frontend/    Web UI (React + TypeScript), served by Nginx
 simulator/   Fleet telemetry simulator (publishes MQTT telemetry, charges docked e-bikes)
-infra/       Configuration of the containers (Mosquitto)
+infra/       Configuration of the containers (Mosquitto, Prometheus, Grafana) and the deployment script
 docs/        Reports (PDF) and presentation
 .github/     CI workflows and pull request template
 AGENTS.md    Instructions for AI agents (build commands, style, definition of done)
@@ -65,6 +65,8 @@ docker compose down -v        # stop it and delete the database volume
 | `db` | PostgreSQL 16 | `localhost:5432` (`DB_PORT`) |
 | `mosquitto` | MQTT broker | `localhost:1883` (`MQTT_PORT`) |
 | `simulator` | Publishes the telemetry of the demo e-bikes and charges the docked ones | no port |
+| `prometheus` | Collects the metrics of the backend (`/actuator/prometheus`); start it with `docker compose up prometheus grafana` | no port |
+| `grafana` | SLO dashboard and alerts (PDP-464, [docs/observability.md](docs/observability.md)) | http://localhost/grafana/ (`admin`/`admin`) |
  
 Settings, all optional (environment variables or a `.env` file next to `docker-compose.yml`):
  

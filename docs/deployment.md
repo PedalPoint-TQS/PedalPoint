@@ -22,8 +22,8 @@ merge to main -> CI (lint, build, tests, quality gate) -> CD: publish -> images 
 |---|---|
 | Host | `deti-tqs-21.ua.pt` (reachable from the university network or through its VPN) |
 | Resources | 2 CPUs, 3.7 GB RAM, 56 GB free disk, Ubuntu 24.04 |
-| Stack memory limits | db 256 MB, mosquitto 32 MB, backend 640 MB (heap 384 MB), simulator 128 MB, frontend 32 MB |
-| Published port | 80 (web UI); the API is reached through Nginx at `/api`, and its documentation at `/swagger-ui.html` (Swagger UI) and `/v3/api-docs` (OpenAPI). The database and the broker are not published. |
+| Stack memory limits | db 256 MB, mosquitto 32 MB, backend 640 MB (heap 384 MB), simulator 128 MB, frontend 32 MB, Prometheus 192 MB, Grafana 256 MB |
+| Published port | 80 (web UI, and Grafana at `/grafana/`, see `observability.md`); the API is reached through Nginx at `/api`, and its documentation at `/swagger-ui.html` (Swagger UI) and `/v3/api-docs` (OpenAPI). The database and the broker are not published. |
 
 ## One-time setup
 
@@ -65,6 +65,7 @@ Check the architecture with `uname -m`: `x86_64` is what `cd.yml` builds (`linux
 |---|---|
 | `POSTGRES_PASSWORD` | a random password, for example `openssl rand -base64 24` |
 | `PEDALPOINT_JWT_SECRET` | at least 32 bytes, for example `openssl rand -base64 48` |
+| `GRAFANA_ADMIN_PASSWORD` | the password of the Grafana user `admin` (PDP-464); **required**: without it the deployment fails with `required variable GRAFANA_ADMIN_PASSWORD is missing`. Set it before the first deployment with Grafana. It only applies when Grafana creates its data: to change it later, use *Profile -> Change password* in Grafana, or remove the volume `pedalpoint_grafana-data`. |
 | `PEDALPOINT_ADMIN_EMAIL`, `PEDALPOINT_ADMIN_PASSWORD` | optional: the first admin account (created at startup if it does not exist) |
 | `PEDALPOINT_DEMO_PASSWORD` | optional: 8 to 72 characters; turns on the demo data (see below) and is the password of its accounts |
 
