@@ -103,7 +103,10 @@ The tests can run again on the same database (each one registers a new user and 
 In GitHub they run in their own workflow, `.github/workflows/e2e.yml`: every night on `dev`, on release pull requests
 into `main`, on a push that changes the E2E tests and by hand (Actions > E2E > Run workflow). If port 80 is taken, set `FRONTEND_PORT` and
 `E2E_BASE_URL=http://localhost:<port>`.
- 
+
+Lighthouse (PDP-481) checks the login, hubs and My activity pages with the mobile settings: with the stack up, run `npm run lighthouse` from `frontend/` (it registers a new user for the pages behind the login).
+Accessibility or best practices below 0.9 fails the run; performance below 0.8 is only a warning. The HTML reports go to `frontend/lighthouse-report/`, and in GitHub to the `lighthouse-report` artifact of the E2E workflow.
+
 ## Tests and checks
  
 CI (`.github/workflows/ci.yml`) runs three jobs on every push and pull request: `backend`, `simulator` and `frontend`. The backend job also sends the analysis of the backend and the frontend (with the coverage of both) to SonarCloud and fails if the quality gate fails; the settings are in `sonar-project.properties`. CodeQL (GitHub default setup) also scans the Java, TypeScript and workflow code on every push and pull request; the alerts are in Security > Code scanning. Locally, each part has its own command:

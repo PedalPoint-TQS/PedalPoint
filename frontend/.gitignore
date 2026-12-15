@@ -1,3 +1,6 @@
 # Playwright (e2e): results and HTML report
 test-results/
 playwright-report/
+
+# Lighthouse (PDP-481): HTML reports
+lighthouse-report/

@@ -14,6 +14,7 @@ on:
     paths:
       - "frontend/e2e/**"
       - "frontend/playwright.config.ts"
+      - "frontend/lighthouse/**"
       - ".github/workflows/e2e.yml"
 
 jobs:
@@ -45,6 +46,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: Wait for the backend and the web UI
+        id: stack
         run: |
           for i in $(seq 1 60); do
             if curl -sf http://localhost:8080/actuator/health > /dev/null && curl -sf http://localhost/ > /dev/null; then
@@ -66,6 +68,24 @@ jobs:
           path: |
             frontend/playwright-report
             frontend/test-results
+      # PDP-481: Lighthouse on the login, hubs and My activity pages, in this job because the stack is already up (a
+      # job of its own would build and start it again); also after failed E2E tests (not when the stack did not start),
+      # so the scores are still known. Accessibility or best practices below 0.9 fails the job; performance below 0.8
+      # is only a warning. The scores also go to the summary of the run
+      - name: Run the Lighthouse checks
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        working-directory: frontend
+        run: |
+          status=0
+          npm run lighthouse || status=$?
+          if [ -f lighthouse-report/summary.md ]; then cat lighthouse-report/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $status
+      - name: Upload the Lighthouse reports
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-report
+          path: frontend/lighthouse-report
       - name: Logs of the stack
         if: failure()
         run: docker compose logs --no-color backend frontend mosquitto
