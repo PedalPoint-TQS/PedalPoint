@@ -1,6 +1,7 @@
 package tqs.ua.pedalpoint.backend.fleet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -19,6 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -348,6 +350,16 @@ class FleetApiIT {
         assertThat(hubRepository.findAll().stream()
                 .filter(registered -> registered.getName().equalsIgnoreCase("Hub IT Biblioteca")))
                 .singleElement().satisfies(kept -> assertThat(kept.getCapacity()).isEqualTo(8));
+    }
+
+    @Requirement("PDP-57")
+    @Test
+    void theDatabaseRefusesASecondHubWhoseNameDiffersOnlyInCase() {
+        hubRepository.saveAndFlush(new Hub("Hub IT Reitoria", 6));
+
+        // straight to the repository, as two registrations at the same time would do after both passed the check
+        assertThatThrownBy(() -> hubRepository.saveAndFlush(new Hub("HUB IT REITORIA", 6)))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Requirement("PDP-57")
