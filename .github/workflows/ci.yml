@@ -232,6 +232,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Trivy resolves the transitive Maven dependencies itself and Maven Central answers 429 Too Many Requests
+      # when it does it from scratch; with ~/.m2 filled (and cached) it reads the local repository instead
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: |
+            backend/pom.xml
+            simulator/pom.xml
+      - name: Resolve the Maven dependencies
+        run: |
+          ./backend/mvnw -B -q -f backend/pom.xml dependency:go-offline
+          ./simulator/mvnw -B -q -f simulator/pom.xml dependency:go-offline
       # pinned to the commit of v0.36.0: a tag of this action can be moved
       - name: Scan pom.xml and package-lock.json with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
