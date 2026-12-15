@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +46,7 @@ class DemoDataIT {
     @Autowired
     private MockMvc mvc;
 
+    @Requirement("PDP-53")
     @Test
     void startupLoadsTheDemoDataAndRunningAgainAddsNothing() {
         long hubCount = hubs.count();
@@ -64,6 +67,7 @@ class DemoDataIT {
         assertThat(trips.count()).isEqualTo(tripCount);
     }
 
+    @Requirement("PDP-53")
     @Test
     void everyHubHasRoomForItsBikesAndAtLeastOneFreeDock() {
         for (Hub hub : hubs.findAll()) {
@@ -72,6 +76,7 @@ class DemoDataIT {
         }
     }
 
+    @Requirement("PDP-53")
     @Test
     void thereAreEnoughBookableBikesForTheLoadTest() {
         long available = bikes.findAll().stream()
@@ -80,6 +85,7 @@ class DemoDataIT {
         assertThat(available).isGreaterThanOrEqualTo(50);
     }
 
+    @Requirement("PDP-53")
     @Test
     void loadAndDemoAccountsLogInWithTheDemoPassword() throws Exception {
         for (String email : new String[] {"load-01@ua.pt", "load-50@ua.pt", "demo-operator@ua.pt"}) {
