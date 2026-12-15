@@ -1,5 +1,8 @@
 package tqs.ua.pedalpoint.backend.telemetry;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -7,7 +10,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Turns a topic and a JSON payload into a {@link TelemetryMessage}.
  * Topic: {@code pedalpoint/bikes/<code>/telemetry}. Payload:
- * {@code {"battery":55,"hub":"Biblioteca","lock":"LOCKED","faultCode":null}}; only {@code battery} is required.
+ * {@code {"battery":55,"hub":"Biblioteca","lock":"LOCKED","faultCode":null,"sentAt":"2026-12-01T10:00:00Z"}};
+ * only {@code battery} is required. {@code sentAt} (ISO-8601 instant) lets the backend measure the telemetry delay.
  */
 public class TelemetryMessageParser {
 
@@ -20,7 +24,7 @@ public class TelemetryMessageParser {
         String code = bikeCode(topic);
         JsonNode json = readJson(payload);
         return new TelemetryMessage(code, battery(json), text(json, "hub"), text(json, "lock"),
-                text(json, "faultCode"));
+                text(json, "faultCode"), sentAt(json));
     }
 
     private String bikeCode(String topic) {
@@ -70,5 +74,17 @@ public class TelemetryMessageParser {
         }
         String value = node.stringValue();
         return value.isBlank() ? null : value;
+    }
+
+    private Instant sentAt(JsonNode json) {
+        String value = text(json, "sentAt");
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new InvalidTelemetryException("The field sentAt must be an ISO-8601 instant: " + value, e);
+        }
     }
 }

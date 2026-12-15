@@ -30,6 +30,22 @@ class TelemetryMessageParserTest {
         assertThat(message).isEqualTo(new TelemetryMessage("EB-001", 55, "Biblioteca", "LOCKED", "E12"));
     }
 
+    @Requirement("PDP-465")
+    @Test
+    void readsTheEmissionTimeWhenThereIsOne() {
+        TelemetryMessage message = parser.parse(TOPIC, json("{\"battery\":42,\"sentAt\":\"2026-12-01T10:00:00Z\"}"));
+
+        assertThat(message.sentAt()).isEqualTo(java.time.Instant.parse("2026-12-01T10:00:00Z"));
+    }
+
+    @Requirement("PDP-465")
+    @org.junit.jupiter.params.ParameterizedTest
+    @ValueSource(strings = { "{\"battery\":42,\"sentAt\":\"yesterday\"}", "{\"battery\":42,\"sentAt\":1764583200}" })
+    void rejectsAnEmissionTimeThatIsNotAnInstant(String payload) {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> parser.parse(TOPIC, json(payload)))
+                .isInstanceOf(InvalidTelemetryException.class).hasMessageContaining("sentAt");
+    }
+
     @Requirement("PDP-21")
     @Test
     void onlyTheBatteryIsRequired() {
