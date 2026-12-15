@@ -53,6 +53,11 @@ public class Hub {
         return capacity;
     }
 
+    /** US-28 (R29): the university manager changes the number of docks; the service checks the new value. */
+    public void changeCapacity(int capacity) {
+        this.capacity = capacity;
+    }
+
     public Double getLatitude() {
         return latitude;
     }
