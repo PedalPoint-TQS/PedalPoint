@@ -15,6 +15,7 @@ Feature: Hold and release the deposit
     And the time is "2026-12-07 09:00"
     And I am logged in as "tiago@ua.pt" with role "USER"
 
+  @TEST_PDP-165
   Scenario: The deposit is held when the e-bike is unlocked
     When I unlock the e-bike "EB-001"
     Then a trip starts at hub "Residências" at "2026-12-07 09:00"
@@ -22,6 +23,7 @@ Feature: Hold and release the deposit
       | type    | amount | status |
       | DEPOSIT | 20.00  | HELD   |
 
+  @TEST_PDP-164
   Scenario: The gateway refuses the deposit
     Given the payment gateway refuses my card
     When I unlock the e-bike "EB-001"
@@ -31,6 +33,7 @@ Feature: Hold and release the deposit
       | type    | amount | status |
       | DEPOSIT | 20.00  | FAILED |
 
+  @TEST_PDP-163
   Scenario: The deposit is released when the trip ends
     Given I have an active trip on the e-bike "EB-001" that started at hub "Residências"
     And the telemetry source publishes for "EB-001":
@@ -41,6 +44,7 @@ Feature: Hold and release the deposit
     Then the trip ends at hub "Biblioteca" at "2026-12-07 09:20"
     And the deposit is released
 
+  @TEST_PDP-161
   Scenario: The deposit stays held while the trip is active
     Given I have an active trip on the e-bike "EB-001" that started at hub "Residências"
     And the telemetry source publishes for "EB-001":
@@ -52,6 +56,7 @@ Feature: Hold and release the deposit
       | type    | amount | status |
       | DEPOSIT | 20.00  | HELD   |
 
+  @TEST_PDP-162
   Scenario: Users only see their own charges
     Given "beatriz@ua.pt" has an active trip on the e-bike "EB-002"
     When I list my charges
