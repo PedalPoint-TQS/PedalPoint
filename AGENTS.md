@@ -47,6 +47,7 @@ Follow the Definition of Ready and the Definition of Done in `CONTRIBUTING.md` (
 - Maintenance tickets (I4): an open ticket keeps the e-bike `MAINTENANCE`; closing the last one returns it to `AVAILABLE`, or `CHARGING` below the minimum battery. The SLA deadline (24 h critical, 72 h normal) comes from configuration.
 - Payments (I4) go through `PaymentGateway`; the only adapter is `SimulatedPaymentAdapter`. Deposit held at unlock and released at the end of the trip; overtime charged above the included minutes per trip. A user sees their charges at `GET /api/me/charges`.
 - Role prefixes (`SecurityConfig`): `/api/admin/**` ADMIN; `/api/operator/**` OPERATOR or ADMIN; `/api/technician/**` TECHNICIAN, OPERATOR or ADMIN; `/api/client/**` CLIENT_MANAGER or ADMIN. Everything else except the public routes needs a token.
+- Technical metrics (PDP-465): `GET /api/client/metrics` returns the 95th percentile of the API latency, the share of 5xx responses and the 95th percentile of the telemetry delay for the last hour, from Micrometer (`TechnicalMetrics`; `ApiMetricsFilter` measures `/api/**`). The delay needs `sentAt` (ISO-8601 instant) in the telemetry payload; a reading without it is not measured. A value is null when there is no data.
 - Only `@ua.pt` email addresses can register.
 - Limits (battery thresholds, durations, prices) come from configuration, never hard-coded.
 ## Workflow

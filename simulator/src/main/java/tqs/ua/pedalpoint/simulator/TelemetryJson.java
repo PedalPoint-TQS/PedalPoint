@@ -1,14 +1,24 @@
 package tqs.ua.pedalpoint.simulator;
 
+import java.time.Instant;
+
 /**
- * The payload the backend reads: {@code {"battery":55,"hub":"Biblioteca","lock":"LOCKED","faultCode":null}}.
- * Built by hand: four fields do not justify a JSON library in the simulator.
+ * The payload the backend reads: {@code {"battery":55,"hub":"Biblioteca","lock":"LOCKED","faultCode":null,
+ * "sentAt":"2026-12-01T10:00:00Z"}}. {@code sentAt} is when the reading was emitted: the backend measures the telemetry
+ * delay with it (PDP-465). Built by hand: five fields do not justify a JSON library in the simulator.
  */
 public final class TelemetryJson {
 
     private TelemetryJson() {
     }
 
+    /** The payload with the emission time. */
+    public static String of(SimulatedBike bike, Instant sentAt) {
+        String json = of(bike);
+        return json.substring(0, json.length() - 1) + ",\"sentAt\":" + string(sentAt.toString()) + "}";
+    }
+
+    /** The payload without the emission time. */
     public static String of(SimulatedBike bike) {
         return "{\"battery\":" + bike.battery()
                 + ",\"hub\":" + string(bike.hub())

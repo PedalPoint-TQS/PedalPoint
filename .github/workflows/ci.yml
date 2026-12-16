@@ -4,6 +4,13 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+env:
+  # Maven retries a download that fails for a moment (PDP-466); the dependencies themselves are cached by setup-java
+  MAVEN_OPTS: -Dmaven.wagon.http.retryHandler.count=3 -Dmaven.wagon.httpconnectionManager.ttlSeconds=25
+
 jobs:
   simulator:
     runs-on: ubuntu-latest
@@ -205,7 +212,10 @@ jobs:
           load: true
           push: false
           tags: pedalpoint-${{ matrix.image }}:scan
+          # same scope as CD: the layers with the downloaded dependencies are reused, and each build refreshes them
+          # (PDP-466); a pull request only reads the cache of its own branch and of the default branch
           cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
       # pinned to the commit of v0.36.0: a tag of this action can be moved
       - name: Scan the image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -214,5 +224,41 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          trivyignores: .trivyignore
+          format: table
+
+  # PDP-466: scan the dependencies declared in the repository (Maven and npm) on every build, without building an
+  # image: a vulnerable library is found in about a minute and the report names the file that declares it. The rules
+  # are the same as in image-scan (HIGH or CRITICAL with a fix; exceptions in .trivyignore). Like image-scan, it is not
+  # one of the required checks, so a new CVE does not block unrelated pull requests.
+  dependency-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Trivy resolves the transitive Maven dependencies itself and Maven Central answers 429 Too Many Requests
+      # when it does it from scratch; with ~/.m2 filled (and cached) it reads the local repository instead
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: |
+            backend/pom.xml
+            simulator/pom.xml
+      - name: Resolve the Maven dependencies
+        run: |
+          ./backend/mvnw -B -q -f backend/pom.xml dependency:go-offline
+          ./simulator/mvnw -B -q -f simulator/pom.xml dependency:go-offline
+      # pinned to the commit of v0.36.0: a tag of this action can be moved
+      - name: Scan pom.xml and package-lock.json with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-dirs: frontend/node_modules
           trivyignores: .trivyignore
           format: table
