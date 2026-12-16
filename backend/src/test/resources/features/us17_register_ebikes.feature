@@ -52,6 +52,7 @@ Feature: Register e-bikes
       | EB-105 | SCOOTER | 100     |
       | EB-106 | E_BIKE  | 101     |
 
+  @TEST_PDP-172
   Scenario: Unknown hub when registering an e-bike
     When I register the e-bike "EB-107" of type "E_BIKE" with battery 100% at hub "Reitoria"
     Then the response status is 404

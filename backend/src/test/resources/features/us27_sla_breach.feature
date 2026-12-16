@@ -17,6 +17,7 @@ Feature: Mark SLA breaches
     And the time is "2026-12-07 09:00"
     And a ticket of type "REPAIR" with severity "CRITICAL" is open for "EB-003" and assigned to "sofia@ua.pt"
 
+  @TEST_PDP-151
   Scenario Outline: An open ticket is out of the SLA after its deadline
     Given the time is "<now>"
     And I am logged in as "rui@ua.pt" with role "OPERATOR"
@@ -28,6 +29,7 @@ Feature: Mark SLA breaches
       | 2026-12-08 09:00 | not marked |
       | 2026-12-08 09:01 | marked     |
 
+  @TEST_PDP-152
   Scenario Outline: A ticket closed after its deadline counts as an SLA breach
     Given I am logged in as "sofia@ua.pt" with role "TECHNICIAN"
     And the time is "<closed at>"

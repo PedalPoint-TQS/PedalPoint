@@ -101,6 +101,8 @@ npm run test:e2e                         # report: npx playwright show-report
  
 `e2e/accessibility.e2e.ts` also checks the login, register, hubs, hub and My activity pages with axe (WCAG 2.1 A and AA, PDP-61): a serious or critical violation fails the test, and every violation found is attached to the report.
 The backoffice page (PDP-461) is checked too when the stack has the demo data, which creates `demo-manager@ua.pt`: start the stack with `PEDALPOINT_DEMO_ENABLED=true PEDALPOINT_DEMO_PASSWORD=<password>` and run the tests with `E2E_MANAGER_PASSWORD=<password>`; without it that test is skipped. In GitHub the workflow uses the secret `PEDALPOINT_DEMO_PASSWORD`.
+
+The pages of the staff (PDP-473) are tested with the same demo accounts: `e2e/tickets.e2e.ts` (an operator registers an e-bike, opens a ticket and assigns it to `demo-technician@ua.pt`, who closes it; the e-bike is then retired) and `e2e/backoffice.e2e.ts` (rules of use, capacity of a hub and KPIs; every change is undone at the end of its test). Without `E2E_MANAGER_PASSWORD` they are skipped, except the checks that a user without the role cannot open those pages. `e2e/charges.e2e.ts` (the deposit of a trip, held and then released) needs no demo data.
 The tests can run again on the same database (each one registers a new user and leaves the e-bikes as it found them).
 In GitHub they run in their own workflow, `.github/workflows/e2e.yml`: every night on `dev`, on release pull requests
 into `main`, on a push that changes the E2E tests and by hand (Actions > E2E > Run workflow). If port 80 is taken, set `FRONTEND_PORT` and

@@ -172,7 +172,7 @@ class TripServiceTest {
         Bike bike = parked("EB-001", BikeState.AVAILABLE, 80, residencias);
         ReflectionTestUtils.setField(bike, "id", 11L);
         Booking booking = new Booking(TIAGO, residencias, BikeType.E_BIKE, NOW.plusSeconds(300), NOW.plusSeconds(3900),
-                NOW.minusSeconds(3600));
+                NOW.minusSeconds(3600), 10);
         booking.assign(bike);
         when(bookingRepository.findByUserEmailAndStatusAndAssignedBikeId(TIAGO, BookingStatus.CONFIRMED, 11L))
                 .thenReturn(Optional.of(booking));
