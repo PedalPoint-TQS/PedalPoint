@@ -29,7 +29,8 @@ jobs:
       # the stack without the simulator: the tests send the telemetry of the e-bikes themselves, so a trip ends where
       # the test locks the e-bike (and no e-bike starts charging during the tests)
       # with the demo data (PDP-53), so the backoffice test can log in as demo-manager@ua.pt (PDP-461); without the
-      # secret the stack starts without it and that test is skipped
+      # secret the stack starts without it and that test is skipped; the same accounts are used by the tests of the
+      # operator, technician and backoffice pages (PDP-473: tickets.e2e.ts, backoffice.e2e.ts), skipped without it too
       - name: Start the stack
         run: docker compose up -d --build frontend
         env:
