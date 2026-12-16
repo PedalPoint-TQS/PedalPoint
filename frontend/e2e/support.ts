@@ -73,3 +73,17 @@ export function localDateTime(date: Date): string {
     `T${pad(date.getHours())}:${pad(date.getMinutes())}`
   );
 }
+
+/**
+ * The password of the demo accounts (PDP-53: demo-operator@ua.pt, demo-technician@ua.pt, demo-manager@ua.pt): the E2E
+ * workflow passes the demo password as E2E_MANAGER_PASSWORD. Undefined when the stack runs without the demo data, so
+ * the tests that need those accounts are skipped.
+ */
+export const DEMO_PASSWORD = process.env.E2E_MANAGER_PASSWORD;
+
+/** Logs in with a demo account (from any page); ends on the hubs page. */
+export async function logInAsDemo(page: Page, email: string) {
+  await page.goto('/login');
+  await logIn(page, email, DEMO_PASSWORD);
+  await expect(page).toHaveURL(/\/hubs$/);
+}
