@@ -1,6 +1,7 @@
 package tqs.ua.pedalpoint.simulator;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
@@ -29,7 +30,7 @@ public class MqttTelemetryPublisher implements TelemetryPublisher {
 
     @Override
     public void publish(SimulatedBike bike) {
-        MqttMessage message = new MqttMessage(TelemetryJson.of(bike).getBytes(StandardCharsets.UTF_8));
+        MqttMessage message = new MqttMessage(TelemetryJson.of(bike, Instant.now()).getBytes(StandardCharsets.UTF_8));
         message.setQos(1);
         try {
             client.publish(topic(bike.code()), message);

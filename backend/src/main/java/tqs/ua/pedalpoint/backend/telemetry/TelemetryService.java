@@ -1,6 +1,8 @@
 package tqs.ua.pedalpoint.backend.telemetry;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -12,6 +14,7 @@ import tqs.ua.pedalpoint.backend.bike.Bike;
 import tqs.ua.pedalpoint.backend.bike.BikeRepository;
 import tqs.ua.pedalpoint.backend.hub.Hub;
 import tqs.ua.pedalpoint.backend.hub.HubRepository;
+import tqs.ua.pedalpoint.backend.metrics.TechnicalMetrics;
 import tqs.ua.pedalpoint.backend.rules.UsageRulesService;
 
 /**
@@ -27,13 +30,15 @@ public class TelemetryService implements TelemetryHandler {
     private final HubRepository hubRepository;
     private final Clock clock;
     private final UsageRulesService usageRules;
+    private final TechnicalMetrics metrics;
 
     public TelemetryService(BikeRepository bikeRepository, HubRepository hubRepository, Clock clock,
-            UsageRulesService usageRules) {
+            UsageRulesService usageRules, TechnicalMetrics metrics) {
         this.bikeRepository = bikeRepository;
         this.hubRepository = hubRepository;
         this.clock = clock;
         this.usageRules = usageRules;
+        this.metrics = metrics;
     }
 
     /** Messages for an unknown e-bike or hub are logged and ignored, never stored. */
@@ -53,8 +58,11 @@ public class TelemetryService implements TelemetryHandler {
                 return;
             }
         }
-        bike.get().recordTelemetry(message.battery(), hub, message.lock(), clock.instant(),
-                usageRules.minBatteryToUse());
+        Instant now = clock.instant();
+        bike.get().recordTelemetry(message.battery(), hub, message.lock(), now, usageRules.minBatteryToUse());
+        if (message.sentAt() != null) {
+            metrics.recordTelemetryLag(Duration.between(message.sentAt(), now));
+        }
         if (message.faultCode() != null) {
             log.warn("E-bike {} reports fault {}", message.bikeCode(), message.faultCode());
         }
