@@ -1,5 +1,6 @@
 package tqs.ua.pedalpoint.backend.booking;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -57,18 +58,34 @@ public class Booking {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Minutes to pick up the e-bike after the start, from the rules in force when the booking was created (R28). */
+    @Column(name = "grace_minutes", nullable = false)
+    private int graceMinutes;
+
     protected Booking() {
         // for JPA
     }
 
-    public Booking(String userEmail, Hub hub, BikeType bikeType, Instant startAt, Instant endAt, Instant createdAt) {
+    public Booking(String userEmail, Hub hub, BikeType bikeType, Instant startAt, Instant endAt, Instant createdAt,
+            int graceMinutes) {
         this.userEmail = userEmail;
         this.hub = hub;
         this.bikeType = bikeType;
         this.startAt = startAt;
         this.endAt = endAt;
         this.createdAt = createdAt;
+        this.graceMinutes = graceMinutes;
         this.status = BookingStatus.CONFIRMED;
+    }
+
+    /** The e-bike can be picked up until the start plus the grace period of the booking. */
+    public Instant pickUpDeadline() {
+        return startAt.plus(Duration.ofMinutes(graceMinutes));
+    }
+
+    /** Still confirmed and its pick-up deadline has passed. */
+    public boolean isOverdueAt(Instant now) {
+        return isConfirmed() && pickUpDeadline().isBefore(now);
     }
 
     /** Assigns an e-bike to the booking and reserves it (R6). */
@@ -142,5 +159,9 @@ public class Booking {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public int getGraceMinutes() {
+        return graceMinutes;
     }
 }

@@ -83,7 +83,8 @@ public class BookingService {
             throw new BookingRejectedException(NO_EBIKES);
         }
         Booking booking = bookingRepository.save(
-                new Booking(userEmail, hub, request.bikeType(), request.startAt(), request.endAt(), now));
+                new Booking(userEmail, hub, request.bikeType(), request.startAt(), request.endAt(), now,
+                        rules.bookingGraceMinutes()));
         if (isDueForAssignment(booking, now)) {
             assignBike(booking, rules.minBatteryToUse());
         }
@@ -112,15 +113,16 @@ public class BookingService {
     }
 
     /**
-     * Expires the bookings not picked up within the grace period after the start, then assigns an e-bike to the
+     * Expires the bookings not picked up within their grace period after the start, then assigns an e-bike to the
      * bookings that start within the next 10 minutes. Run every minute by {@link BookingScheduler}.
      */
     @Transactional
     public void processDue() {
         Instant now = clock.instant();
         UsageRuleValues rules = usageRules.current();
-        Instant expiredIfStartedBefore = now.minus(Duration.ofMinutes(rules.bookingGraceMinutes()));
-        bookingRepository.findByStatusAndStartAtBefore(BookingStatus.CONFIRMED, expiredIfStartedBefore)
+        // each booking keeps the grace period of the rules in force when it was created (R28)
+        bookingRepository.findByStatusAndStartAtBefore(BookingStatus.CONFIRMED, now).stream()
+                .filter(booking -> booking.isOverdueAt(now))
                 .forEach(Booking::expire);
         bookingRepository.findByStatusAndAssignedBikeIsNullAndStartAtLessThanEqual(BookingStatus.CONFIRMED,
                 now.plus(ASSIGNMENT_LEAD)).forEach(booking -> assignBike(booking, rules.minBatteryToUse()));
