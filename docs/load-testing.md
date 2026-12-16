@@ -58,12 +58,16 @@ docker run --rm --network host -v "$PWD/loadtest/k6:/scripts:ro" \
 
 ## Results
 
-The first run on the VM decides the final values of the SLOs (open question of the specification). Fill in after it.
+The first run on the VM decides the final values of the SLOs (open question of the specification).
 
 | Run | Users | SLO1 p95 | Booking p95 | Unlock p95 | 5xx | Result |
 |---|---|---|---|---|---|---|
 | development machine (reference, not the VM), 2 flows each | 50 | 168 ms | 229 ms | 141 ms | 0 % | all thresholds met |
-| VM, first run | 50 | | | | | |
+| VM, first run (2026-12-16, 3 flows each) | 50 | 341 ms | 513 ms | 469 ms | 0 % | SLO1 threshold (300 ms) not met; all others met |
+
+The VM run is slower than the development machine on the list of e-bikes (341 ms against 168 ms; mean 99 ms, max
+528 ms). The machine has 2 CPUs and also runs the database, the broker, Prometheus, Grafana and k6. There were no 5xx
+responses, no failed checks and no trip left open. The final SLO values are to be agreed with the Product Owner.
 
 ## Limits to keep in mind
 
