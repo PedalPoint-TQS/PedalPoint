@@ -44,6 +44,10 @@ public class TechnicalMetrics {
     private static Timer windowed(String name, MeterRegistry registry) {
         return Timer.builder(name)
                 .publishPercentiles(P95)
+                // buckets for the SLO panels of Grafana (PDP-464), between 1 ms and 1 minute
+                .publishPercentileHistogram()
+                .minimumExpectedValue(Duration.ofMillis(1))
+                .maximumExpectedValue(Duration.ofMinutes(1))
                 .serviceLevelObjectives(EVERYTHING)
                 .distributionStatisticExpiry(WINDOW)
                 .distributionStatisticBufferLength(BUFFERS)

@@ -86,6 +86,8 @@ jobs:
           REGISTRY: ${{ needs.publish.outputs.registry }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           PEDALPOINT_JWT_SECRET: ${{ secrets.PEDALPOINT_JWT_SECRET }}
+          # password of the Grafana user admin (PDP-464)
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
           PEDALPOINT_ADMIN_EMAIL: ${{ secrets.PEDALPOINT_ADMIN_EMAIL }}
           PEDALPOINT_ADMIN_PASSWORD: ${{ secrets.PEDALPOINT_ADMIN_PASSWORD }}
           # demo data (PDP-53): loaded only when the secret is set

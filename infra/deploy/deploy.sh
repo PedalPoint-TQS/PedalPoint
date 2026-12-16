@@ -2,7 +2,7 @@
 # Deploys the stack of docker-compose.prod.yml with the images tagged $TAG, checks that it answers and, when it
 # does not, goes back to the last tag that worked. Runs on the VM, from the self-hosted runner (see docs/deployment.md).
 #
-# Needs in the environment: TAG, POSTGRES_PASSWORD, PEDALPOINT_JWT_SECRET (optional: PEDALPOINT_ADMIN_EMAIL,
+# Needs in the environment: TAG, POSTGRES_PASSWORD, PEDALPOINT_JWT_SECRET, GRAFANA_ADMIN_PASSWORD (optional: PEDALPOINT_ADMIN_EMAIL,
 # PEDALPOINT_ADMIN_PASSWORD, REGISTRY, FRONTEND_PORT, STATE_DIR). For tests of this script on a development machine:
 # SKIP_PULL=1 uses the local images and SKIP_PRUNE=1 keeps the unused images.
 set -euo pipefail
@@ -39,7 +39,18 @@ smoke_test() {
     curl -fsS --max-time 10 "http://localhost:${PORT}/swagger-ui/index.html" > /dev/null
 }
 
+# Grafana answers through Nginx (PDP-464). Only a warning: the application is what the deployment is judged by, and
+# a monitoring tool that is slow to start must not roll the application back.
+check_grafana() {
+  if curl -fsS --max-time 10 --retry 20 --retry-delay 3 --retry-connrefused "http://localhost:${PORT}/grafana/api/health" > /dev/null; then
+    echo "==> Grafana answers"
+  else
+    echo "!! Grafana does not answer at /grafana/ (the application is not affected)" >&2
+  fi
+}
+
 if deploy "$TAG" && smoke_test; then
+  check_grafana
   echo "$TAG" > "$LAST_GOOD_FILE"
   # the VM disk is small: drop the images of old deployments (the running ones are never removed)
   if [ "${SKIP_PRUNE:-0}" != "1" ]; then

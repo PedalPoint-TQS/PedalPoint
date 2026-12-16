@@ -60,6 +60,39 @@ services:
       TICK_SECONDS: ${SIMULATOR_TICK_SECONDS:-60}
       CHARGE_PERCENT_PER_TICK: 1
 
+  # metrics (PDP-464): Prometheus scrapes the backend; Grafana shows the SLO dashboard at http://localhost/grafana/
+  # (user admin, password GRAFANA_ADMIN_PASSWORD, default admin). Start them with: docker compose up prometheus grafana
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      backend:
+        condition: service_started
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_USER: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      prometheus:
+        condition: service_started
+
   # web UI: Nginx serves the app and proxies /api to the backend (see frontend/nginx.conf)
   frontend:
     build: ./frontend
@@ -71,3 +104,5 @@ services:
 
 volumes:
   db-data:
+  prometheus-data:
+  grafana-data:

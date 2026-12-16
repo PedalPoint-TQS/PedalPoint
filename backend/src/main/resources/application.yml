@@ -16,7 +16,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # prometheus (PDP-464): read by the Prometheus of the stack; Nginx does not proxy it, so it is not public
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      # buckets of the latency of the HTTP requests, for the SLO panels of Grafana; 0.3 s and 0.8 s are SLO1 and SLO2
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,300ms,800ms,2s
 
 pedalpoint:
   telemetry:
