@@ -3,6 +3,9 @@ package tqs.ua.pedalpoint.backend.telemetry;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -11,9 +14,12 @@ import tools.jackson.databind.json.JsonMapper;
  * Turns a topic and a JSON payload into a {@link TelemetryMessage}.
  * Topic: {@code pedalpoint/bikes/<code>/telemetry}. Payload:
  * {@code {"battery":55,"hub":"Biblioteca","lock":"LOCKED","faultCode":null,"sentAt":"2026-12-01T10:00:00Z"}};
- * only {@code battery} is required. {@code sentAt} (ISO-8601 instant) lets the backend measure the telemetry delay.
+ * only {@code battery} is required. {@code sentAt} (ISO-8601 instant) lets the backend measure the telemetry delay;
+ * an invalid one is ignored.
  */
 public class TelemetryMessageParser {
+
+    private static final Logger log = LoggerFactory.getLogger(TelemetryMessageParser.class);
 
     private static final String PREFIX = "pedalpoint/bikes/";
     private static final String SUFFIX = "/telemetry";
@@ -76,15 +82,23 @@ public class TelemetryMessageParser {
         return value.isBlank() ? null : value;
     }
 
+    /**
+     * The emission time only serves to measure the delay, so one that is not an ISO-8601 instant is logged and
+     * ignored: the rest of the reading (battery, hub, lock) is still valid and is not lost.
+     */
     private Instant sentAt(JsonNode json) {
-        String value = text(json, "sentAt");
-        if (value == null) {
+        JsonNode node = json.get("sentAt");
+        if (node == null || node.isNull()) {
             return null;
         }
         try {
-            return Instant.parse(value);
+            if (node.isString()) {
+                return Instant.parse(node.stringValue());
+            }
         } catch (DateTimeParseException e) {
-            throw new InvalidTelemetryException("The field sentAt must be an ISO-8601 instant: " + value, e);
+            // handled below, like a value that is not text
         }
+        log.warn("Telemetry: ignoring the invalid sentAt {}; the reading is processed without a delay measure", node);
+        return null;
     }
 }
