@@ -49,8 +49,7 @@ Feature: Set the rules of use
       | minBatteryToUse       | -1%         |
       | maxActiveBookings     | 0           |
 
-  # @wip until bookings exist (US-05, PDP-41): the steps of this scenario are written with that story.
-  @wip @TEST_PDP-134
+  @TEST_PDP-134
   Scenario: A changed rule only applies to new bookings
     Given the time is "2026-12-07 09:00"
     And the hub "Biblioteca" exists
