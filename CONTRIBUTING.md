@@ -82,6 +82,8 @@ Checks that run in CI (one job each): `backend` (lint, build and tests with `./m
 
 Container images are scanned with Trivy in the `image-scan` job (PDP-56): it builds the backend, frontend and simulator images and fails on a HIGH or CRITICAL vulnerability that has a fix. It is not a required check, but a red `image-scan` must be fixed (update the base image or the package) or accepted in `.trivyignore` with the reason and a review date.
 
+The `dependency-scan` job (PDP-466) runs Trivy on the repository files, so the libraries declared in the `pom.xml` files and in `package-lock.json` are checked on every build, without building an image. Same rules and same `.trivyignore` as `image-scan`; also not a required check. Image builds retry `apt-get` (`Acquire::Retries`), Maven retries failed downloads (`MAVEN_OPTS` in `ci.yml`), and `image-scan` writes the same Docker layer cache as CD, so the dependencies are not downloaded again on every build.
+
 Java lint is Checkstyle with the rules in `backend/config/checkstyle.xml` (the simulator has an identical copy: change both together). Run it with `./mvnw checkstyle:check@checkstyle`; `./mvnw verify` runs it too. It checks imports, naming, braces, trailing whitespace, tabs and a line length of 140, in main and test code.
 
 Story pull requests into `dev` use **Squash and merge**, so each story becomes one commit on `dev` with the PR title.
