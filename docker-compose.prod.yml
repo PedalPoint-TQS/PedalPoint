@@ -1,7 +1,8 @@
 # Production stack for the university VM (2 CPUs, about 3.7 GB of RAM). Used by infra/deploy/deploy.sh.
 # Differences from docker-compose.yml: the images come from GHCR (built by CI, never on the VM), every container
 # has a memory limit, only the web UI is published, and the passwords come from the environment (GitHub Secrets).
-# Needs: TAG (image tag, the commit SHA), POSTGRES_PASSWORD and PEDALPOINT_JWT_SECRET (at least 32 bytes).
+# Needs: TAG (image tag, the commit SHA), POSTGRES_PASSWORD, PEDALPOINT_JWT_SECRET (at least 32 bytes) and
+# GRAFANA_ADMIN_PASSWORD (the password of the Grafana user admin, PDP-464).
 # REGISTRY defaults to the images of the organization PedalPoint-TQS; CD sets it explicitly.
 name: pedalpoint
 
@@ -75,6 +76,42 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx48m -XX:MaxMetaspaceSize=64m -XX:+UseSerialGC
     mem_limit: 128m
 
+  # metrics (PDP-464): no published port; Grafana is reached through Nginx at /grafana/
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      backend:
+        condition: service_started
+    mem_limit: 192m
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_USER: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      prometheus:
+        condition: service_started
+    mem_limit: 256m
+
   # Nginx serves the web UI and proxies /api to the backend; the only published port
   frontend:
     image: ${REGISTRY:-ghcr.io/pedalpoint-tqs}/pedalpoint-frontend:${TAG:?set TAG}
@@ -88,3 +125,5 @@ services:
 
 volumes:
   db-data:
+  prometheus-data:
+  grafana-data:
