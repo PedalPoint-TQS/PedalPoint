@@ -1,0 +1,10 @@
+# Prometheus of the stack (PDP-464): scrapes the backend inside the docker network. Not published outside it.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:8080"]

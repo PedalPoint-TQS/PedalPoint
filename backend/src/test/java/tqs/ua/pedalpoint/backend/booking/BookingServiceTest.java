@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -120,6 +121,20 @@ class BookingServiceTest {
         assertThatThrownBy(() -> service.create(TIAGO,
                 request(NOW.plusSeconds(24 * 3600 + 60), NOW.plusSeconds(24 * 3600 + 3660))))
                 .hasMessage("Bookings can be made up to 1 day ahead");
+    }
+
+    @Requirement("PDP-39")
+    @Test
+    void aNewBookingKeepsTheGracePeriodOfTheRulesInForce() {
+        when(usageRules.current()).thenReturn(new UsageRuleValues(120, 7, 5, MIN_BATTERY, 1));
+        bikes(bike("EB-001", BikeState.AVAILABLE, 80));
+
+        service.create(TIAGO, request(at("10:00"), at("11:00")));
+
+        ArgumentCaptor<Booking> saved = ArgumentCaptor.forClass(Booking.class);
+        verify(bookingRepository).save(saved.capture());
+        assertThat(saved.getValue().getGraceMinutes()).isEqualTo(5);
+        assertThat(saved.getValue().pickUpDeadline()).isEqualTo(at("10:05"));
     }
 
     // --- create: one active booking or trip (R7) ---
@@ -250,17 +265,45 @@ class BookingServiceTest {
     @Requirement("PDP-41")
     @Test
     void aBookingNotPickedUpWithinTheGracePeriodExpiresAndFreesItsBike() {
-        // now 09:00, grace 10 minutes: bookings that started before 08:50 expire
+        // now 09:00, grace 10 minutes: a booking that started at 08:45 could be picked up until 08:55
         Booking booking = confirmed(at("08:45"));
         Bike bike = bike("EB-002", BikeState.AVAILABLE, 90);
         booking.assign(bike);
-        when(bookingRepository.findByStatusAndStartAtBefore(BookingStatus.CONFIRMED, at("08:50")))
+        when(bookingRepository.findByStatusAndStartAtBefore(BookingStatus.CONFIRMED, at("09:00")))
                 .thenReturn(List.of(booking));
 
         service.processDue();
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(bike.getState()).isEqualTo(BikeState.AVAILABLE);
+    }
+
+    @Requirement("PDP-39")
+    @Test
+    void eachBookingExpiresAfterItsOwnGracePeriodNotTheOneInForce() {
+        // now 09:00 and the rules in force say 10 minutes, but each booking keeps the grace it was created with
+        Booking fiveMinutes = confirmed(at("08:54"), 5);
+        Booking fifteenMinutes = confirmed(at("08:50"), 15);
+        when(bookingRepository.findByStatusAndStartAtBefore(BookingStatus.CONFIRMED, at("09:00")))
+                .thenReturn(List.of(fiveMinutes, fifteenMinutes));
+
+        service.processDue();
+
+        assertThat(fiveMinutes.getStatus()).isEqualTo(BookingStatus.EXPIRED);
+        assertThat(fifteenMinutes.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    @Requirement("PDP-39")
+    @Test
+    void aBookingIsNotExpiredAtItsExactPickUpDeadline() {
+        Booking booking = confirmed(at("08:50"), 10);
+        when(bookingRepository.findByStatusAndStartAtBefore(BookingStatus.CONFIRMED, at("09:00")))
+                .thenReturn(List.of(booking));
+
+        service.processDue();
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(booking.pickUpDeadline()).isEqualTo(at("09:00"));
     }
 
     // --- cancel ---
@@ -327,8 +370,12 @@ class BookingServiceTest {
     }
 
     private Booking confirmed(Instant start) {
+        return confirmed(start, 10);
+    }
+
+    private Booking confirmed(Instant start, int graceMinutes) {
         Booking booking = new Booking(TIAGO, biblioteca, BikeType.E_BIKE, start, start.plusSeconds(3600),
-                NOW.minusSeconds(3600));
+                NOW.minusSeconds(3600), graceMinutes);
         ReflectionTestUtils.setField(booking, "id", 7L);
         return booking;
     }

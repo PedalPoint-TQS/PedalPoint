@@ -6,6 +6,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Clock;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -29,6 +31,7 @@ class DemoDataServiceTest {
                 mock(PasswordEncoder.class), Clock.systemUTC());
     }
 
+    @Requirement("PDP-53")
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"short", "x1234567890123456789012345678901234567890123456789012345678901234567890123"})
@@ -41,6 +44,7 @@ class DemoDataServiceTest {
         verifyNoInteractions(hubs, bikes, users, trips);
     }
 
+    @Requirement("PDP-53")
     @Test
     void acceptsAPasswordOfTheMinimumLengthUpToTheFirstRepositoryCall() {
         DemoDataService service = serviceWith("12345678");

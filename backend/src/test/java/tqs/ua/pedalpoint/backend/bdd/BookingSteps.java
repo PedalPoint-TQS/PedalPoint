@@ -199,6 +199,13 @@ public class BookingSteps {
         assertThat(Instant.parse(ends.get(0))).isEqualTo(instant(end));
     }
 
+    /** US-28 (R28): the deadline comes from the grace period kept by the booking when it was created. */
+    @Then("the e-bike of the booking of {string} can be picked up until {string}")
+    public void theEBikeOfTheBookingCanBePickedUpUntil(String email, String time) {
+        assertThat(bookingRepository.findByUserEmailOrderByStartAtAsc(email)).singleElement()
+                .satisfies(booking -> assertThat(booking.pickUpDeadline()).isEqualTo(instant(time)));
+    }
+
     // --- helpers ---
 
     private MvcResult book(String bearer, String type, String hubName, String start, String end) throws Exception {

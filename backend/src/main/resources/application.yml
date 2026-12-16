@@ -16,7 +16,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # prometheus (PDP-464): read by the Prometheus of the stack; Nginx does not proxy it, so it is not public
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      # buckets of the latency of the HTTP requests, for the SLO panels of Grafana; 0.3 s and 0.8 s are SLO1 and SLO2
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,300ms,800ms,2s
 
 pedalpoint:
   telemetry:
@@ -54,6 +62,9 @@ pedalpoint:
   tickets:
     critical-deadline: 24h
     normal-deadline: 72h
+  # SLA of the contract (R21): share of the time in service outside MAINTENANCE (decision of the PO, 26/11)
+  sla:
+    availability-target: 0.90
   # Representative data for a shared environment (PDP-53): off by default, the deployment turns it on.
   # The password is shared by the demo accounts (demo-*@ua.pt) and the load-test accounts (load-NN@ua.pt).
   demo:

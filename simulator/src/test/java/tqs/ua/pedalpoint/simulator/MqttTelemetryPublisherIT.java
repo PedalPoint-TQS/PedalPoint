@@ -60,8 +60,16 @@ class MqttTelemetryPublisherIT {
         simulator.tick();
         simulator.tick();
 
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(received).containsExactly(
-                "pedalpoint/bikes/EB-001/telemetry {\"battery\":11,\"hub\":\"Biblioteca\",\"lock\":\"LOCKED\",\"faultCode\":null}",
-                "pedalpoint/bikes/EB-001/telemetry {\"battery\":12,\"hub\":\"Biblioteca\",\"lock\":\"LOCKED\",\"faultCode\":null}"));
+        // the time of emission (sentAt, PDP-465) is the time of the publication, so it is matched, not compared
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(received).hasSize(2));
+        assertThat(received.get(0)).matches("pedalpoint/bikes/EB-001/telemetry "
+                + "\\{\"battery\":11,\"hub\":\"Biblioteca\",\"lock\":\"LOCKED\",\"faultCode\":null,"
+                + "\"sentAt\":\"[^\"]+\"}");
+        assertThat(received.get(1)).matches("pedalpoint/bikes/EB-001/telemetry "
+                + "\\{\"battery\":12,\"hub\":\"Biblioteca\",\"lock\":\"LOCKED\",\"faultCode\":null,"
+                + "\"sentAt\":\"[^\"]+\"}");
+        // and it is an instant the backend can read
+        assertThat(java.time.Instant.parse(received.get(0).replaceAll(".*\"sentAt\":\"([^\"]+)\".*", "$1")))
+                .isBeforeOrEqualTo(java.time.Instant.now());
     }
 }

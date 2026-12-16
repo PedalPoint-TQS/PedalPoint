@@ -14,7 +14,12 @@ on:
     paths:
       - "frontend/e2e/**"
       - "frontend/playwright.config.ts"
+      - "frontend/lighthouse/**"
       - ".github/workflows/e2e.yml"
+
+# least privilege for the GITHUB_TOKEN (CodeQL alert 2): the job only reads the code
+permissions:
+  contents: read
 
 jobs:
   e2e:
@@ -27,8 +32,14 @@ jobs:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
       # the stack without the simulator: the tests send the telemetry of the e-bikes themselves, so a trip ends where
       # the test locks the e-bike (and no e-bike starts charging during the tests)
+      # with the demo data (PDP-53), so the backoffice test can log in as demo-manager@ua.pt (PDP-461); without the
+      # secret the stack starts without it and that test is skipped; the same accounts are used by the tests of the
+      # operator, technician and backoffice pages (PDP-473: tickets.e2e.ts, backoffice.e2e.ts), skipped without it too
       - name: Start the stack
         run: docker compose up -d --build frontend
+        env:
+          PEDALPOINT_DEMO_ENABLED: ${{ secrets.PEDALPOINT_DEMO_PASSWORD != '' }}
+          PEDALPOINT_DEMO_PASSWORD: ${{ secrets.PEDALPOINT_DEMO_PASSWORD }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -40,6 +51,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: Wait for the backend and the web UI
+        id: stack
         run: |
           for i in $(seq 1 60); do
             if curl -sf http://localhost:8080/actuator/health > /dev/null && curl -sf http://localhost/ > /dev/null; then
@@ -51,6 +63,8 @@ jobs:
       - name: Run the Playwright tests
         working-directory: frontend
         run: npm run test:e2e
+        env:
+          E2E_MANAGER_PASSWORD: ${{ secrets.PEDALPOINT_DEMO_PASSWORD }}
       - name: Upload the Playwright report
         if: always()
         uses: actions/upload-artifact@v7
@@ -59,6 +73,24 @@ jobs:
           path: |
             frontend/playwright-report
             frontend/test-results
+      # PDP-481: Lighthouse on the login, hubs and My activity pages, in this job because the stack is already up (a
+      # job of its own would build and start it again); also after failed E2E tests (not when the stack did not start),
+      # so the scores are still known. Accessibility or best practices below 0.9 fails the job; performance below 0.8
+      # is only a warning. The scores also go to the summary of the run
+      - name: Run the Lighthouse checks
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        working-directory: frontend
+        run: |
+          status=0
+          npm run lighthouse || status=$?
+          if [ -f lighthouse-report/summary.md ]; then cat lighthouse-report/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $status
+      - name: Upload the Lighthouse reports
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-report
+          path: frontend/lighthouse-report
       - name: Logs of the stack
         if: failure()
         run: docker compose logs --no-color backend frontend mosquitto
