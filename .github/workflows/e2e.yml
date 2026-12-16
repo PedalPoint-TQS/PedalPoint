@@ -17,6 +17,10 @@ on:
       - "frontend/lighthouse/**"
       - ".github/workflows/e2e.yml"
 
+# least privilege for the GITHUB_TOKEN (CodeQL alert 2): the job only reads the code
+permissions:
+  contents: read
+
 jobs:
   e2e:
     runs-on: ubuntu-latest
