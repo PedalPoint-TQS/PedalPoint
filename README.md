@@ -16,7 +16,9 @@
  
 **PedalPoint** is an e-bike sharing service for a university campus, run as fleet-as-a-service.
  
-PedalPoint Mobility Ltd. runs a fleet of e-bikes and cargo e-bikes for Ria Nova University (both fictional). Students and staff with a @ua.pt account find an e-bike at a campus hub, book it for a period or unlock it on the spot, and return it to any hub with free space, where it charges. They pay with a monthly or semester pass, or per use. The operator handles maintenance, batteries and moving e-bikes between hubs under agreed SLAs. The university sets the rules of use and the prices, and follows the service through KPIs and a monthly statement.
+PedalPoint Mobility Ltd. runs a fleet of e-bikes and cargo e-bikes for Ria Nova University (both fictional). Students and staff with a @ua.pt account find an e-bike at a campus hub, book it for a period or unlock it on the spot, and return it to any hub with free space, where it charges. A deposit is held while the e-bike is in use, and each trip includes 45 minutes; the extra minutes are charged per minute. The operator handles maintenance tickets with SLA deadlines, and the university sets the rules of use and follows the service through KPIs.
+ 
+Future work: passes (monthly and semester), the monthly statement for the university and reporting stolen e-bikes were planned but are not implemented. The product specification (`docs/PedalPoint_Product_Specification.pdf`) lists all the known limitations.
  
 ## 2. Project team
  
