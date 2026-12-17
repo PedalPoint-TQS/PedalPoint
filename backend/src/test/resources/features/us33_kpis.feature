@@ -14,6 +14,7 @@ Feature: Business KPIs for the university manager
     And the time is "2026-12-10 09:00"
     And I am logged in as "paulo@ua.pt" with role "CLIENT_MANAGER"
 
+  @TEST_PDP-485
   Scenario: Utilization and availability come from the state history of the e-bikes in service
     Given the e-bike "EB-001" at hub "Biblioteca" had these states:
       | from             | state       |
@@ -36,6 +37,7 @@ Feature: Business KPIs for the university manager
       | availabilityRate   | 0.800 |
       | availabilityTarget | 0.900 |
 
+  @TEST_PDP-489
   Scenario: A period that ends in the future is cut at the current time
     Given the time is "2026-12-02 12:00"
     And the e-bike "EB-003" at hub "Biblioteca" had these states:
@@ -51,6 +53,7 @@ Feature: Business KPIs for the university manager
       | 2026-12-01 | 0     |
       | 2026-12-02 | 0     |
 
+  @TEST_PDP-490
   Scenario: Trips per day count the trips started on each day, including days without trips
     Given these trips were made with the e-bike "EB-004" from hub "Biblioteca":
       | started at       | ended at         |
@@ -66,6 +69,7 @@ Feature: Business KPIs for the university manager
       | 2026-12-02 | 0     |
       | 2026-12-03 | 1     |
 
+  @TEST_PDP-483
   Scenario: The mean time to repair is the average time of the tickets closed in the period
     Given these tickets of the e-bike "EB-005" at hub "Biblioteca":
       | opened at        | closed at        |
@@ -78,6 +82,7 @@ Feature: Business KPIs for the university manager
     Then the KPIs are:
       | meanTimeToRepairHours | 14.2 |
 
+  @TEST_PDP-488
   Scenario: A period without data has no rates and lists its days with zero trips
     When I request the KPIs from "2026-10-01" to "2026-10-02"
     Then the response status is 200
@@ -91,11 +96,13 @@ Feature: Business KPIs for the university manager
       | 2026-10-01 | 0     |
       | 2026-10-02 | 0     |
 
+  @TEST_PDP-486
   Scenario: The start of the period cannot be after its end
     When I request the KPIs from "2026-12-03" to "2026-12-01"
     Then the response status is 400
     And the response contains "The start of the period cannot be after its end"
 
+  @TEST_PDP-487
   Scenario: The period cannot be longer than 366 days
     When I request the KPIs from "2025-12-10" to "2026-12-10"
     Then the response status is 200
@@ -103,6 +110,7 @@ Feature: Business KPIs for the university manager
     Then the response status is 400
     And the response contains "The period cannot be longer than 366 days"
 
+  @TEST_PDP-482
   Scenario Outline: Only the university manager and the admin can see the KPIs
     Given I am logged in as "<email>" with role "<role>"
     When I request the KPIs from "2026-12-01" to "2026-12-02"
@@ -116,6 +124,7 @@ Feature: Business KPIs for the university manager
       | sofia@ua.pt  | TECHNICIAN     | 403    |
       | tiago@ua.pt  | USER           | 403    |
 
+  @TEST_PDP-484
   Scenario: The KPIs need a login
     When I request the KPIs from "2026-12-01" to "2026-12-02" without a token
     Then the response status is 401
