@@ -87,7 +87,7 @@ jobs:
       # skipped when the secret is not available (Dependabot and fork PRs)
       - name: SonarCloud analysis and quality gate
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
         with:
           args: -Dsonar.qualitygate.wait=true
       - name: Upload test and coverage reports
