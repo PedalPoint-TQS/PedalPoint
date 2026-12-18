@@ -1,8 +1,8 @@
 @epic-6 @US-27 @PDP-62
 Feature: Mark SLA breaches
-  As the university manager
+  As an operator
   I want tickets past their deadline to be marked
-  So that I can follow how well the operator meets the SLA
+  So that I see which repairs are late and can follow the SLA
 
   Background:
     Given the SLA deadlines are:

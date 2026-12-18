@@ -47,7 +47,7 @@ As a technician, I want to see my tickets by severity and deadline and close the
 
 ## US-27 — Mark SLA breaches (PDP-62)
 
-As the university manager, I want tickets past their deadline to be marked, so that I can follow how well the operator meets the SLA.
+As an operator, I want tickets past their deadline to be marked, so that I see which repairs are late and can follow the SLA. (The actor was the university manager until I5; the PO changed it to the operator on 15/12, because the operator is the one who sees the mark in the ticket lists. The manager follows the service through the availability in the KPIs, US-33.)
 
 - An open ticket is out of the SLA when the current time is after its deadline (a ticket exactly at its deadline is still within it). The ticket lists show it (`outOfSla`).
 - A ticket closed after its deadline counts as an SLA breach (R20) and keeps that mark (`slaBreached`).
